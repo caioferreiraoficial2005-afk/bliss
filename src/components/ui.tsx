@@ -15,13 +15,14 @@ export function Titulo({ titulo, sub, children }: { titulo: string; sub?: string
   );
 }
 
-function Setas({ mes, caminho, rotulo }: { mes: string; caminho: string; rotulo: string }) {
+function Setas({ mes, caminho, rotulo, extra = {} }: { mes: string; caminho: string; rotulo: string; extra?: Record<string, string> }) {
+  const resto = Object.keys(extra).length ? `&${new URLSearchParams(extra)}` : "";
   const seta = "grid h-9 w-9 place-items-center rounded-full text-agua-900/70 transition hover:bg-white hover:text-agua-900";
   return (
     <div className="flex w-full items-center justify-between rounded-full bg-areia-100 p-1 text-sm sm:w-auto">
-      <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, -1)}`} aria-label="Mês anterior"><Icone nome="esq" className="h-5 w-5" /></Link>
+      <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, -1)}${resto}`} aria-label="Mês anterior"><Icone nome="esq" className="h-5 w-5" /></Link>
       <span className="min-w-40 px-1 text-center font-medium text-agua-900">{rotulo}</span>
-      <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, 1)}`} aria-label="Próximo mês"><Icone nome="dir" className="h-5 w-5" /></Link>
+      <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, 1)}${resto}`} aria-label="Próximo mês"><Icone nome="dir" className="h-5 w-5" /></Link>
     </div>
   );
 }
@@ -33,10 +34,10 @@ export function SeletorMes({ mes, caminho }: { mes: string; caminho: string }) {
 }
 
 /** Mês com setas + escolha livre "de tal dia até tal dia". */
-export function SeletorPeriodo({ per, caminho }: { per: Periodo; caminho: string }) {
+export function SeletorPeriodo({ per, caminho, extra = {} }: { per: Periodo; caminho: string; extra?: Record<string, string> }) {
   return (
     <>
-      <Setas mes={per.mes} caminho={caminho} rotulo={per.rotulo} />
+      <Setas mes={per.mes} caminho={caminho} rotulo={per.rotulo} extra={extra} />
       <details className="relative">
         <summary className={`botao-sec cursor-pointer list-none ${per.modo === "intervalo" ? "!border-agua-500 !text-agua-600" : ""}`}>
           <Icone nome="calendario" className="h-[18px] w-[18px]" /> Datas
@@ -50,6 +51,7 @@ export function SeletorPeriodo({ per, caminho }: { per: Periodo; caminho: string
             <label className="rotulo" htmlFor="per-ate">Até</label>
             <input id="per-ate" type="date" name="ate" required defaultValue={per.ate} className="campo" />
           </div>
+          {Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <button className="botao w-full">Aplicar</button>
         </form>
       </details>
@@ -57,9 +59,9 @@ export function SeletorPeriodo({ per, caminho }: { per: Periodo; caminho: string
   );
 }
 
-export function BotaoExportar({ query }: { query: string }) {
+export function BotaoExportar({ query, titulo }: { query: string; titulo?: string }) {
   return (
-    <a href={`/exportar?${query}`} className="botao-sec" download>
+    <a href={`/exportar?${query}`} className="botao-sec" download title={titulo}>
       <Icone nome="baixar" className="h-[18px] w-[18px]" /> Excel
     </a>
   );

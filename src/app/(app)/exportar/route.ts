@@ -2,6 +2,7 @@ import writeExcelFile from "write-excel-file/node";
 import { lerSessao } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { DIAS_SEMANA, diaSemana } from "@/lib/formato";
+import { DIAS_LONGOS, TIPOS_RECEITA } from "@/lib/categorias";
 import { filtroDespesas, mesesDaFolha, periodoDaUrl } from "@/lib/periodo";
 
 /**
@@ -26,8 +27,15 @@ export async function GET(req: Request) {
   if (!s || ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") || s.trocarSenha || !["admin", "gerente", "contador"].includes(s.papel)) {
     return new Response("Sem permissão", { status: 403 });
   }
-  const per = periodoDaUrl(Object.fromEntries(new URL(req.url).searchParams));
-  const veFolha = s.papel === "admin" || s.papel === "contador";
+  const p = Object.fromEntries(new URL(req.url).searchParams);
+  const per = periodoDaUrl(p);
+  // Filtros opcionais (os mesmos das telas). Com "abas", o arquivo traz só aquele assunto.
+  const so = p.abas === "despesas" || p.abas === "faturamento" ? p.abas : null;
+  const fTipo = p.tipo === "fixa" || p.tipo === "variavel" ? p.tipo : null;
+  const fCat = typeof p.cat === "string" && p.cat.length <= 60 ? p.cat : "";
+  const fDia = /^[0-6]$/.test(p.dia ?? "") ? Number(p.dia) : null;
+  const fRec = p.rec && p.rec in TIPOS_RECEITA ? p.rec : null;
+  const veFolha = (s.papel === "admin" || s.papel === "contador") && !so;
   const fm = mesesDaFolha(per);
 
   const supabase = await criarCliente();
@@ -40,7 +48,12 @@ export async function GET(req: Request) {
       : Promise.resolve({ data: [] as never[] }),
     veFolha ? supabase.from("funcionarios").select("id, nome") : Promise.resolve({ data: [] as never[] }),
   ]);
-  const D = dias ?? [], R = receitas ?? [], E = despesas ?? [], F = folha ?? [];
+  const D = (dias ?? []).filter((x) => fDia === null || diaSemana(x.data) === fDia);
+  const R = (receitas ?? []).filter((x) => !fRec || x.tipo === fRec);
+  const E = (despesas ?? []).filter((x) => (!fTipo || x.tipo === fTipo) && (!fCat || x.categoria === fCat));
+  const F = folha ?? [];
+  const filtrosTexto = [fTipo && (fTipo === "fixa" ? "só fixas" : "só variáveis"), fCat && `categoria ${fCat}`, fDia !== null && `só ${DIAS_LONGOS[fDia].toLowerCase()}`, fRec && `receitas: ${TIPOS_RECEITA[fRec as keyof typeof TIPOS_RECEITA]}`].filter(Boolean).join(" · ");
+  const linhaFiltro = (colunas: number): Celula[][] => (filtrosTexto ? [[{ value: `Filtro: ${filtrosTexto}` }, ...Array(colunas - 1).fill(null)]] : []);
   const nomes = new Map((funcs ?? []).map((f: { id: number; nome: string }) => [f.id, f.nome]));
 
   const dayUse = D.reduce((a, x) => a + n(x.day_use), 0);
@@ -68,7 +81,7 @@ export async function GET(req: Request) {
     ...(per.modo === "intervalo" ? [[null, null] as Celula[], [{ value: "Obs.: em datas soltas, a folha e as contas sem data contam o mês inteiro." }, null] as Celula[]] : []),
   ];
 
-  const abas = [
+  const abasTodas = [
     { sheet: "Resumo", data: resumo, columns: [{ width: 36 }, { width: 24 }] },
     {
       sheet: "Faturamento",
@@ -78,6 +91,7 @@ export async function GET(req: Request) {
         cabecalho("Data", "Dia", "Day use", "Cozinha/bar", "Taxa de serviço", "Líquido", "Observação"),
         ...D.map((x): Celula[] => [data(x.data), txt(DIAS_SEMANA[diaSemana(x.data)]), dinheiro(x.day_use), dinheiro(x.cozinha_bar), dinheiro(x.taxa_servico), dinheiro(n(x.day_use) + n(x.cozinha_bar) - n(x.taxa_servico)), txt(x.observacao)]),
         [{ value: "Total", fontWeight: "bold" }, null, dinheiro(dayUse, true), dinheiro(D.reduce((a, x) => a + n(x.cozinha_bar), 0), true), dinheiro(D.reduce((a, x) => a + n(x.taxa_servico), 0), true), dinheiro(dayUse + bar, true), null],
+        ...linhaFiltro(7),
       ],
     },
     {
@@ -86,8 +100,9 @@ export async function GET(req: Request) {
       columns: [{ width: 12 }, { width: 18 }, { width: 50 }, { width: 14 }],
       data: [
         cabecalho("Data", "Tipo", "Descrição", "Valor"),
-        ...R.map((x): Celula[] => [data(x.data), txt({ passaporte: "Passaporte", evento: "Evento", aluguel_salao: "Aluguel do salão", outro: "Outro" }[x.tipo as string] ?? x.tipo), txt(x.descricao), dinheiro(x.valor)]),
+        ...R.map((x): Celula[] => [data(x.data), txt((TIPOS_RECEITA as Record<string, string>)[x.tipo as string] ?? x.tipo), txt(x.descricao), dinheiro(x.valor)]),
         [{ value: "Total", fontWeight: "bold" }, null, null, dinheiro(outras, true)],
+        ...linhaFiltro(4),
       ],
     },
     {
@@ -98,6 +113,7 @@ export async function GET(req: Request) {
         cabecalho("Mês", "Data", "Tipo", "Categoria", "Fornecedor", "Descrição", "Setor", "Valor", "Nº da nota", "Chave da NF-e"),
         ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(x.tipo === "fixa" ? "Fixa" : "Variável"), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.numero_nota), txt(x.chave_nfe)]),
         [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas, true), null, null],
+        ...linhaFiltro(10),
       ],
     },
     ...(veFolha
@@ -114,12 +130,15 @@ export async function GET(req: Request) {
       : []),
   ];
 
+  const quais = so === "despesas" ? ["Despesas"] : so === "faturamento" ? ["Faturamento", "Outras receitas"] : null;
+  const abas = quais ? abasTodas.filter((a) => quais.includes(a.sheet)) : abasTodas;
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const arquivo = await writeExcelFile(abas as any).toBuffer();
   return new Response(new Uint8Array(arquivo), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="bliss_${per.de}_a_${per.ate}.xlsx"`,
+      "Content-Disposition": `attachment; filename="bliss_${so ? `${so}_` : ""}${per.de}_a_${per.ate}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

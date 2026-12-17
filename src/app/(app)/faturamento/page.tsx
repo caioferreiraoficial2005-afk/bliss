@@ -5,11 +5,12 @@ import { brl, dataBR, DIAS_SEMANA, diaSemana, hojeISO } from "@/lib/formato";
 import { periodoDaUrl } from "@/lib/periodo";
 import { Aviso, BotaoExportar, SeletorPeriodo, Titulo, Vazio } from "@/components/ui";
 import { BotaoRemover, Formulario } from "@/components/formularios";
+import { FiltroLista } from "@/components/filtro";
+import { DIAS_LONGOS, TIPOS_RECEITA } from "@/lib/categorias";
 import { removerDia, removerReceita, salvarDia, salvarReceita } from "./actions";
 
 export const metadata = { title: "Faturamento" };
 
-const TIPOS_RECEITA = { passaporte: "Passaporte", evento: "Evento", aluguel_salao: "Aluguel do salão", outro: "Outro" } as const;
 
 type Dia = { id: number; data: string; day_use: number; cozinha_bar: number; taxa_servico: number; observacao: string | null };
 type Receita = { id: number; data: string; tipo: keyof typeof TIPOS_RECEITA; descricao: string | null; valor: number };
@@ -30,11 +31,19 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
     consultaRec = consultaRec.gte("data", per.de).lte("data", per.ate);
   }
   const [{ data: dias = [] }, { data: receitas = [] }] = await Promise.all([consultaDias, consultaRec]);
-  const listaDias = (dias ?? []) as Dia[];
-  const listaRec = (receitas ?? []) as Receita[];
+  const todosDias = (dias ?? []) as Dia[];
+  const todasRec = (receitas ?? []) as Receita[];
 
-  const editarDia = p.editar ? listaDias.find((d) => d.id === Number(p.editar)) : undefined;
-  const editarRec = p.editarReceita ? listaRec.find((r) => r.id === Number(p.editarReceita)) : undefined;
+  // Filtros da tela: dia da semana (lista de dias) e tipo (outras receitas).
+  const dia = !caixa && p.dia && /^[0-6]$/.test(p.dia) ? p.dia : "";
+  const rec = !caixa && p.rec && p.rec in TIPOS_RECEITA ? p.rec : "";
+  const listaDias = dia ? todosDias.filter((d) => diaSemana(d.data) === Number(dia)) : todosDias;
+  const listaRec = rec ? todasRec.filter((r) => r.tipo === rec) : todasRec;
+  const filtros: Record<string, string> = { ...(dia ? { dia } : {}), ...(rec ? { rec } : {}) };
+  const q = `${per.query}${Object.keys(filtros).length ? `&${new URLSearchParams(filtros)}` : ""}`;
+
+  const editarDia = p.editar ? todosDias.find((d) => d.id === Number(p.editar)) : undefined;
+  const editarRec = p.editarReceita ? todasRec.find((r) => r.id === Number(p.editarReceita)) : undefined;
 
   const tot = listaDias.reduce(
     (a, d) => ({ du: a.du + Number(d.day_use), cb: a.cb + Number(d.cozinha_bar), tx: a.tx + Number(d.taxa_servico) }),
@@ -42,12 +51,12 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
   );
   const totRec = listaRec.reduce((a, r) => a + Number(r.valor), 0);
   const hoje = hojeISO();
-  const jaLancouHoje = listaDias.some((d) => d.data === hoje);
+  const jaLancouHoje = todosDias.some((d) => d.data === hoje);
 
   return (
     <>
       <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias" : "Day use, cozinha/bar e outras receitas"}>
-        {!caixa && <><SeletorPeriodo per={per} caminho="/faturamento" /><BotaoExportar query={per.query} /></>}
+        {!caixa && <><SeletorPeriodo per={per} caminho="/faturamento" extra={filtros} /><BotaoExportar query={`${q}&abas=faturamento`} titulo="Baixa em Excel o faturamento que está na tela" /></>}
       </Titulo>
 
       {podeLancar && (
@@ -80,12 +89,25 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             </div>
             <p className="mt-2 text-xs text-agua-900/50">Cozinha/bar com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
           </Formulario>
-          {editarDia && (podeRemover ? (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${per.query}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerDia} id={editarDia.id} rotulo="Excluir este dia" /></div>) : <Link href={`/faturamento?${per.query}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>)}
+          {editarDia && (podeRemover ? (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${q}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerDia} id={editarDia.id} rotulo="Excluir este dia" /></div>) : <Link href={`/faturamento?${q}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>)}
         </section>
       )}
 
       <section className="cartao mb-6 overflow-x-auto">
-        <ul className="divide-y divide-black/5 md:hidden">
+        {!caixa && (
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
+            <FiltroLista
+              param="dia"
+              valor={dia}
+              rotulo="Filtrar por dia da semana"
+              todos="Todos os dias"
+              opcoes={DIAS_LONGOS.map((r, i) => ({ valor: String(i), rotulo: `Só ${r.toLowerCase()}` }))}
+              base={`/faturamento?${per.query}${rec ? `&rec=${rec}` : ""}`}
+            />
+            {dia && <span className="text-xs text-agua-900/50">{listaDias.length} dia(s)</span>}
+          </div>
+        )}
+        <ul className="mt-2 divide-y divide-black/5 md:hidden">
           {listaDias.map((d) => {
             const liquido = Number(d.day_use) + Number(d.cozinha_bar) - Number(d.taxa_servico);
             return (
@@ -100,7 +122,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 {d.observacao && <p className="mt-1 text-xs text-sol-500">{d.observacao}</p>}
                 {(podeLancar || podeRemover) && (
                   <div className="mt-3 flex items-center gap-2">
-                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${per.query}&editar=${d.id}`}>Editar</Link>}
+                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${q}&editar=${d.id}`}>Editar</Link>}
                     {podeRemover && <BotaoRemover acao={removerDia} id={d.id} />}
                   </div>
                 )}
@@ -135,7 +157,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                   <td className="max-w-48 truncate text-xs text-sol-500" title={d.observacao ?? ""}>{d.observacao}</td>
                   <td className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-1">
-                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${per.query}&editar=${d.id}`}>Editar</Link>}
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${q}&editar=${d.id}`}>Editar</Link>}
                       {podeRemover && <BotaoRemover acao={removerDia} id={d.id} />}
                     </div>
                   </td>
@@ -186,7 +208,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 </div>
               </div>
             </Formulario>
-            {editarRec && podeRemover && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${per.query}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerReceita} id={editarRec.id} rotulo="Excluir esta receita" /></div>)}
+            {editarRec && podeRemover && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${q}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerReceita} id={editarRec.id} rotulo="Excluir esta receita" /></div>)}
           </div>
         )}
         <div className="cartao overflow-x-auto">
@@ -194,6 +216,18 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             <h2 className="font-semibold text-agua-900">Outras receitas</h2>
             <span className="num text-sm font-semibold text-agua-700">{brl(totRec)}</span>
           </div>
+          {!caixa && (
+            <div className="px-4 pt-3">
+              <FiltroLista
+                param="rec"
+                valor={rec}
+                rotulo="Filtrar por tipo de receita"
+                todos="Todos os tipos"
+                opcoes={Object.entries(TIPOS_RECEITA).map(([v, r]) => ({ valor: v, rotulo: r }))}
+                base={`/faturamento?${per.query}${dia ? `&dia=${dia}` : ""}`}
+              />
+            </div>
+          )}
           <ul className="mt-2 divide-y divide-black/5 md:hidden">
             {listaRec.map((r) => (
               <li key={r.id} className="px-5 py-4">
@@ -204,7 +238,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 {r.descricao && <p className="mt-1 text-xs text-agua-900/55">{r.descricao}</p>}
                 {(podeLancar || podeRemover) && (
                   <div className="mt-3 flex items-center gap-2">
-                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${per.query}&editarReceita=${r.id}`}>Editar</Link>}
+                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${q}&editarReceita=${r.id}`}>Editar</Link>}
                     {podeRemover && <BotaoRemover acao={removerReceita} id={r.id} />}
                   </div>
                 )}
@@ -221,7 +255,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                   <td className="text-right font-semibold">{brl(r.valor)}</td>
                   <td className="text-right">
                     <div className="flex justify-end gap-1">
-                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${per.query}&editarReceita=${r.id}`}>Editar</Link>}
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${q}&editarReceita=${r.id}`}>Editar</Link>}
                       {podeRemover && <BotaoRemover acao={removerReceita} id={r.id} />}
                     </div>
                   </td>

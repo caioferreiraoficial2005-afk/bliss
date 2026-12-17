@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { CHAVES_RECEITA } from "@/lib/categorias";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { dataISO, dinheiro, erroAmigavel, id, primeiroErro, textoOpcional, type Resultado } from "@/lib/validacao";
@@ -49,7 +50,7 @@ export async function removerDia(form: FormData) {
 const esquemaReceita = z.object({
   id: id.optional(),
   data: dataISO("Data"),
-  tipo: z.enum(["passaporte", "evento", "aluguel_salao", "outro"], { error: "Escolha o tipo" }),
+  tipo: z.enum(CHAVES_RECEITA, { error: "Escolha o tipo" }),
   descricao: textoOpcional(200),
   valor: dinheiro("Valor", { minimo: 0.01 }),
 });

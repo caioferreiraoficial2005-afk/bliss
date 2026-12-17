@@ -5,6 +5,8 @@ import { brl, dataBR, hojeISO } from "@/lib/formato";
 import { filtroDespesas, periodoDaUrl } from "@/lib/periodo";
 import { BotaoExportar, SeletorPeriodo, Titulo, Vazio } from "@/components/ui";
 import { BotaoRemover, Formulario } from "@/components/formularios";
+import { FiltroLista } from "@/components/filtro";
+import { CATEGORIAS_DESPESA_FIXAS } from "@/lib/categorias";
 import { copiarFixas, removerDespesa, salvarDespesa } from "./actions";
 
 export const metadata = { title: "Despesas" };
@@ -35,10 +37,15 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
       .order("data", { nullsFirst: true }),
     supabase.from("despesas").select("categoria").is("excluido_em", null).limit(1000),
   ]);
-  const todas = (data ?? []) as Despesa[];
+  const doPeriodo = (data ?? []) as Despesa[];
+  const categorias = [...new Set([...(cats ?? []).map((c) => c.categoria), ...CATEGORIAS_DESPESA_FIXAS])].sort();
+  const categoriasDoPeriodo = [...new Set(doPeriodo.map((d) => d.categoria))].sort();
+  const cat = p.cat && categoriasDoPeriodo.includes(p.cat) ? p.cat : "";
+  // "todas" = o período já filtrado pela categoria escolhida; o tipo (variável/fixa) filtra só a lista.
+  const todas = cat ? doPeriodo.filter((d) => d.categoria === cat) : doPeriodo;
   const lista = filtro ? todas.filter((d) => d.tipo === filtro) : todas;
-  const categorias = [...new Set((cats ?? []).map((c) => c.categoria))].sort();
-  const editar = p.editar ? todas.find((d) => d.id === Number(p.editar)) : undefined;
+  const editar = p.editar ? doPeriodo.find((d) => d.id === Number(p.editar)) : undefined;
+  const filtros: Record<string, string> = { ...(filtro ? { tipo: filtro } : {}), ...(cat ? { cat } : {}) };
 
   const totalVar = todas.filter((d) => d.tipo === "variavel").reduce((a, d) => a + Number(d.valor), 0);
   const totalFixa = todas.filter((d) => d.tipo === "fixa").reduce((a, d) => a + Number(d.valor), 0);
@@ -47,21 +54,47 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   ).sort((x, y) => y[1] - x[1]);
   const maior = porCategoria[0]?.[1] ?? 1;
   const semNota = todas.filter((d) => d.valor >= 500 && !d.numero_nota && !d.chave_nfe && !d.anexo_path).length;
-  const semFixas = totalFixa === 0 && per.modo === "mes";
+  const semFixas = !cat && totalFixa === 0 && per.modo === "mes";
 
-  const url = (extra: Record<string, string>) => `/despesas?${per.query}&${new URLSearchParams({ ...(filtro ? { tipo: filtro } : {}), ...extra })}`;
+  const url = (extra: Record<string, string>) => `/despesas?${per.query}&${new URLSearchParams({ ...filtros, ...extra })}`;
 
   return (
     <>
       <Titulo titulo="Despesas" sub="Compras do dia a dia e contas do mês">
-        <SeletorPeriodo per={per} caminho="/despesas" />
-        <BotaoExportar query={per.query} />
+        <SeletorPeriodo per={per} caminho="/despesas" extra={filtros} />
+        <BotaoExportar query={`${per.query}&${new URLSearchParams({ abas: "despesas", ...filtros })}`} titulo="Baixa em Excel as despesas que estão na tela" />
       </Titulo>
+
+      <div className="flex flex-wrap items-center gap-2 mb-5 text-sm">
+        {[
+          ["Todas", null],
+          ["Variáveis", "variavel"],
+          ["Fixas", "fixa"],
+        ].map(([r, v]) => (
+          <Link
+            key={r}
+            href={`/despesas?${per.query}${v ? `&tipo=${v}` : ""}${cat ? `&cat=${encodeURIComponent(cat)}` : ""}`}
+            className={`rounded-full px-3 py-1 ${filtro === v ? "bg-agua-600 text-white" : "bg-areia-100 text-agua-800 hover:bg-areia-200"}`}
+          >
+            {r}
+          </Link>
+        ))}
+        <FiltroLista
+          param="cat"
+          valor={cat}
+          rotulo="Filtrar por categoria"
+          todos="Todas as categorias"
+          opcoes={categoriasDoPeriodo.map((c) => ({ valor: c, rotulo: c }))}
+          base={`/despesas?${per.query}${filtro ? `&tipo=${filtro}` : ""}`}
+        />
+        {(cat || filtro) && <Link href={`/despesas?${per.query}`} className="text-xs text-agua-600 underline">Limpar filtros</Link>}
+        {semNota > 0 && <span className="ml-auto text-xs text-sol-500">{semNota} despesa(s) acima de R$ 500 sem nota</span>}
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Resumo rotulo="Variáveis" valor={totalVar} />
         <Resumo rotulo="Fixas" valor={totalFixa} />
-        <Resumo rotulo="Total (sem folha)" valor={totalVar + totalFixa} destaque />
+        <Resumo rotulo={cat ? "Total da categoria" : "Total (sem folha)"} valor={totalVar + totalFixa} destaque />
       </div>
 
       {podeEditar && semFixas && (
@@ -143,23 +176,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
 
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <section className="cartao overflow-x-auto">
-          <div className="flex flex-wrap items-center gap-2 px-4 pt-4 text-sm">
-            {[
-              ["Todas", null],
-              ["Variáveis", "variavel"],
-              ["Fixas", "fixa"],
-            ].map(([r, v]) => (
-              <Link
-                key={r}
-                href={`/despesas?${per.query}${v ? `&tipo=${v}` : ""}`}
-                className={`rounded-full px-3 py-1 ${filtro === v ? "bg-agua-600 text-white" : "bg-areia-100 text-agua-800 hover:bg-areia-200"}`}
-              >
-                {r}
-              </Link>
-            ))}
-            {semNota > 0 && <span className="ml-auto text-xs text-sol-500">{semNota} despesa(s) acima de R$ 500 sem nota</span>}
-          </div>
-          <ul className="mt-3 divide-y divide-black/5 md:hidden">
+          <ul className="divide-y divide-black/5 md:hidden">
             {lista.map((d) => (
               <li key={d.id} className="px-5 py-4">
                 <div className="flex items-start justify-between gap-3">
@@ -181,7 +198,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-          <table className="tabela num mt-3 hidden md:table">
+          <table className="tabela num hidden md:table">
             <thead>
               <tr><th>Data</th><th>Categoria</th><th>Fornecedor / descrição</th><th className="text-right">Valor</th><th>Nota</th><th /></tr>
             </thead>
@@ -218,7 +235,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
               ))}
             </tbody>
           </table>
-          {lista.length === 0 && <Vazio>Nenhuma despesa neste mês.</Vazio>}
+          {lista.length === 0 && <Vazio>{cat || filtro ? "Nenhuma despesa com esse filtro." : "Nenhuma despesa neste período."}</Vazio>}
         </section>
 
         <aside className="cartao h-fit p-4">
