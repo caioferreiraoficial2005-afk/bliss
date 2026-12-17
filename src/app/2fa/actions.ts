@@ -50,6 +50,7 @@ export async function verificarCodigo(_: Estado2FA, form: FormData): Promise<Est
 
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fatorId, code: c.data });
   if (error) {
+    console.error("[2fa] falha na verificação:", error.status, error.code, error.message);
     if (error.status === 429) return { erro: "Muitas tentativas. Espere um pouco." };
     return { erro: "Código incorreto ou expirado. Confira o relógio do celular e tente de novo." };
   }

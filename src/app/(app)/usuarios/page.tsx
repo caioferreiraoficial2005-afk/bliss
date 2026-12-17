@@ -3,16 +3,16 @@ import { criarCliente } from "@/lib/supabase/server";
 import { dataBR } from "@/lib/formato";
 import { Titulo } from "@/components/ui";
 import { Formulario } from "@/components/formularios";
-import { salvarUsuario } from "./actions";
-import { AcoesUsuario, FormNovoUsuario } from "./componentes";
+import { definir2FA, salvarUsuario } from "./actions";
+import { AcoesUsuario, FormNovoUsuario, Interruptor2FA } from "./componentes";
 
 export const metadata = { title: "Usuários" };
 
 const O_QUE_FAZ: Record<Papel, string> = {
-  admin: "Tudo: lança, edita, vê salários, cria usuários e vê o histórico. 2FA obrigatório.",
-  gerente: "Lança e edita faturamento e despesas. Não vê salários. 2FA obrigatório.",
+  admin: "Tudo: lança, edita, vê salários, cria usuários e vê o histórico. 2FA quando ligado.",
+  gerente: "Lança e edita faturamento e despesas. Não vê salários. 2FA quando ligado.",
   operador: "Caixa: lança o faturamento de hoje/ontem e corrige o próprio lançamento por 12h.",
-  contador: "Só consulta (inclusive folha) e abre as notas fiscais. 2FA obrigatório.",
+  contador: "Só consulta (inclusive folha) e abre as notas fiscais. 2FA quando ligado.",
 };
 
 export default async function Usuarios() {
@@ -28,6 +28,8 @@ export default async function Usuarios() {
   return (
     <>
       <Titulo titulo="Usuários" sub="Quem pode entrar no sistema e o que cada um pode fazer" />
+
+      <div className="mb-6"><Interruptor2FA ligado={s.exige2FA} acao={definir2FA} /></div>
 
       <section className="cartao mb-6 border-agua-200 p-5">
         <h2 className="font-semibold text-agua-900">➕ Novo usuário</h2>

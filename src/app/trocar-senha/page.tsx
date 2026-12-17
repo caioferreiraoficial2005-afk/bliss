@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { EXIGE_2FA, lerSessao } from "@/lib/auth";
+import { lerSessao } from "@/lib/auth";
 import { sair } from "@/app/login/actions";
 import { Formulario } from "@/components/formularios";
 import { CamposSenha } from "@/components/campos-senha";
@@ -10,7 +10,7 @@ export const metadata = { title: "Crie sua senha" };
 export default async function TrocarSenha() {
   const s = await lerSessao();
   if (!s) redirect("/login?bloqueado=1");
-  if (EXIGE_2FA.includes(s.papel) && s.nivel !== "aal2") redirect("/2fa");
+  if ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") redirect("/2fa");
   if (!s.trocarSenha) redirect("/");
 
   return (

@@ -12,8 +12,8 @@ export const NOME_PAPEL: Record<Papel, string> = {
   contador: "Contador",
 };
 
-/** Papéis que só entram com 2FA (o banco também exige — isto aqui é só para guiar a tela). */
-export const EXIGE_2FA: Papel[] = ["admin", "gerente", "contador"];
+/** Papéis que entram com 2FA QUANDO o admin liga a exigência (o banco também confere). */
+export const PAPEIS_2FA: Papel[] = ["admin", "gerente", "contador"];
 
 export type Sessao = {
   id: string;
@@ -23,6 +23,9 @@ export type Sessao = {
   nivel: "aal1" | "aal2";
   temFator: boolean;
   trocarSenha: boolean;
+  /** true se o 2FA está ligado no sistema E o papel desta pessoa precisa dele */
+  precisa2FA: boolean;
+  exige2FA: boolean;
 };
 
 /** Lê a sessão validando no servidor de autenticação (getUser), não só o cookie. */
@@ -31,9 +34,10 @@ export const lerSessao = cache(async (): Promise<Sessao | null> => {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return null;
 
-  const [{ data: perfil }, { data: aal }] = await Promise.all([
+  const [{ data: perfil }, { data: aal }, { data: exige }] = await Promise.all([
     supabase.from("perfis").select("nome, papel, ativo, trocar_senha").eq("id", u.user.id).maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.rpc("config_exige_2fa"),
   ]);
   if (!perfil || !perfil.ativo) return null;
 
@@ -45,6 +49,8 @@ export const lerSessao = cache(async (): Promise<Sessao | null> => {
     nivel: (aal?.currentLevel ?? "aal1") as "aal1" | "aal2",
     temFator: aal?.nextLevel === "aal2",
     trocarSenha: Boolean(perfil.trocar_senha),
+    exige2FA: Boolean(exige),
+    precisa2FA: Boolean(exige) && PAPEIS_2FA.includes(perfil.papel as Papel),
   };
 });
 
@@ -55,7 +61,8 @@ export const lerSessao = cache(async (): Promise<Sessao | null> => {
 export async function exigir(...papeis: Papel[]): Promise<Sessao> {
   const s = await lerSessao();
   if (!s) redirect("/login?bloqueado=1");
-  if (EXIGE_2FA.includes(s.papel) && s.nivel !== "aal2") redirect("/2fa");
+  // Quem cadastrou o celular confirma o código; quem precisa (2FA ligado) e não cadastrou, cadastra.
+  if ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") redirect("/2fa");
   if (s.trocarSenha) redirect("/trocar-senha"); // senha provisória: troca antes de qualquer coisa
   if (papeis.length && !papeis.includes(s.papel)) redirect("/?sem-permissao=1");
   return s;

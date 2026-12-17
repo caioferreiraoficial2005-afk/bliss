@@ -10,7 +10,7 @@ Sistema interno de gestão do Bliss: faturamento diário, despesas (com nota fis
 |---|---|
 | **RLS no banco** | Toda tabela tem Row Level Security. A permissão é checada no Postgres, não só na tela. Sem policy = ninguém acessa. |
 | **Perfis** | `admin`, `gerente`, `operador` (caixa), `contador`. Conta nova nasce **bloqueada** até o admin liberar. |
-| **2FA obrigatório** | Admin, gerente e contador só acessam dados com código do app autenticador (o banco exige `aal2`). |
+| **2FA (liga/desliga)** | O admin liga em **Usuários**. Ligado: admin, gerente e contador só acessam dados com código do app autenticador (o banco exige `aal2`). **Hoje está desligado** a pedido do dono. |
 | **Nada se apaga** | "Remover" preenche `excluido_em`. `DELETE` é bloqueado para todos. O admin pode restaurar. |
 | **Auditoria** | Trigger grava quem criou/editou/removeu, quando, valor antes e depois. Ninguém edita a auditoria. |
 | **Carimbo** | `criado_por`/`atualizado_por` são preenchidos pelo banco — não dá pra falsificar. |
@@ -47,7 +47,7 @@ O script confere cada total com a planilha e lista tudo o que não bateu.
 ## Usuários e senhas
 
 - **Criar:** como admin, em **Usuários → Novo usuário** (nome, e-mail, papel). O sistema gera uma **senha provisória**, mostrada uma única vez.
-- **Primeiro acesso:** a pessoa entra com a provisória, cadastra o 2FA (se o papel exigir) e é **obrigada a criar a própria senha** antes de ver qualquer tela.
+- **Primeiro acesso:** a pessoa entra com a provisória e é **obrigada a criar a própria senha** antes de ver qualquer tela (se o 2FA estiver ligado, cadastra o celular antes).
 - **Esqueceu a senha:** o admin clica em **Redefinir senha** → nova provisória; a senha antiga para de funcionar e a pessoa sai de todos os aparelhos.
 - **Perdeu o celular do 2FA:** o admin clica em **Resetar 2FA**.
 - **Trocar a própria senha:** **Minha conta** (pede a senha atual).

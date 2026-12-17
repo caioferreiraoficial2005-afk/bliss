@@ -11,6 +11,7 @@ declare
   cont_id uuid := gen_random_uuid();
   n int; ok boolean; quem uuid;
 begin
+  update privado.config set exige_2fa = true where id; -- estes testes conferem o modo COM 2FA
   insert into auth.users (id, email, aud, role, instance_id, raw_user_meta_data) values
     (admin_id, 'teste-admin@x.com', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', '{"nome":"Admin Teste"}'),
     (ger_id,   'teste-ger@x.com',   'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000', '{}'),

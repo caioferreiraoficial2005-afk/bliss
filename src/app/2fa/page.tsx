@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { lerSessao, EXIGE_2FA, NOME_PAPEL } from "@/lib/auth";
+import { lerSessao, NOME_PAPEL } from "@/lib/auth";
 import { sair } from "@/app/login/actions";
 import { Cadastro2FA, Verificar2FA } from "./telas";
 
@@ -12,8 +12,7 @@ export default async function Pagina2FA({ searchParams }: { searchParams: Promis
 
   const destino = voltar.startsWith("/") && !voltar.startsWith("//") ? voltar : "/";
   if (s.nivel === "aal2") redirect(destino);
-  const obrigatorio = EXIGE_2FA.includes(s.papel);
-  if (!obrigatorio && !s.temFator) redirect(destino); // caixa: 2FA opcional
+  if (!s.precisa2FA && !s.temFator) redirect(destino); // 2FA desligado (ou papel que não precisa)
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-agua-100 to-areia-50 px-4">

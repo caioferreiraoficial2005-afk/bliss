@@ -8,7 +8,7 @@ import { criarCliente } from "@/lib/supabase/server";
  */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await lerSessao();
-  if (!s || s.nivel !== "aal2" || !["admin", "gerente", "contador"].includes(s.papel)) {
+  if (!s || ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") || !["admin", "gerente", "contador"].includes(s.papel)) {
     return new NextResponse("Sem permissão", { status: 403 });
   }
   const { id } = await params;

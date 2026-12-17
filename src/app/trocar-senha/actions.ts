@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { EXIGE_2FA, lerSessao } from "@/lib/auth";
+import { lerSessao } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { erroSenha } from "@/lib/senha";
 import { primeiroErro, senhaNova, type Resultado } from "@/lib/validacao";
@@ -10,7 +10,7 @@ import { primeiroErro, senhaNova, type Resultado } from "@/lib/validacao";
 async function gravar(form: FormData, exigirAtual: boolean): Promise<Resultado> {
   const s = await lerSessao();
   if (!s) redirect("/login");
-  if (EXIGE_2FA.includes(s.papel) && s.nivel !== "aal2") redirect("/2fa");
+  if ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") redirect("/2fa");
 
   const d = senhaNova.safeParse({ nova: form.get("nova"), confirmacao: form.get("confirmacao") });
   if (!d.success) return { ok: false, mensagem: primeiroErro(d.error) };

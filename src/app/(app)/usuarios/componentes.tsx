@@ -106,3 +106,31 @@ export function AcoesUsuario({ id, email }: { id: string; email: string }) {
     </div>
   );
 }
+
+export function Interruptor2FA({ ligado, acao }: { ligado: boolean; acao: (f: FormData) => Promise<void> }) {
+  return (
+    <form
+      action={acao}
+      onSubmit={(e) => {
+        const msg = ligado
+          ? "Desligar o 2FA? O acesso passa a depender só da senha."
+          : "Ligar o 2FA? Administrador, gerente e contador vão precisar do app Google Authenticator no celular. Você mesmo vai cadastrar o seu logo em seguida.";
+        if (!confirm(msg)) e.preventDefault();
+      }}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${ligado ? "border-verde-500/30 bg-verde-500/5" : "border-sol-400/50 bg-sol-400/10"}`}
+    >
+      <input type="hidden" name="exigir" value={ligado ? "false" : "true"} />
+      <div className="text-sm">
+        <p className="font-semibold text-agua-900">
+          🔐 Verificação em duas etapas (2FA): {ligado ? <span className="text-verde-600">LIGADA</span> : <span className="text-sol-500">DESLIGADA</span>}
+        </p>
+        <p className="text-xs text-agua-900/60">
+          {ligado
+            ? "Admin, gerente e contador entram com senha + código do celular."
+            : "O acesso depende só da senha. Recomendado ligar quando todos tiverem o app Google Authenticator no celular."}
+        </p>
+      </div>
+      <button className={ligado ? "botao-sec" : "botao"}>{ligado ? "Desligar" : "Ligar 2FA"}</button>
+    </form>
+  );
+}

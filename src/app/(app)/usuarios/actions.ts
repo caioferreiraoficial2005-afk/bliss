@@ -86,3 +86,12 @@ export async function resetar2FA(_: ResultadoSenha, form: FormData): Promise<Res
   revalidatePath("/usuarios");
   return { ok: true, mensagem: "2FA resetado. No próximo acesso a pessoa cadastra o celular de novo." };
 }
+
+/** Liga/desliga a exigência de 2FA para admin, gerente e contador. */
+export async function definir2FA(form: FormData) {
+  await exigir("admin");
+  const exigirAgora = form.get("exigir") === "true";
+  const supabase = await criarCliente();
+  await supabase.rpc("admin_definir_2fa", { p_exigir: exigirAgora });
+  revalidatePath("/", "layout");
+}
