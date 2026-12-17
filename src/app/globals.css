@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Bliss: água (azul-piscina), areia e sol */
+  --color-agua-50: #ecfbfd;
+  --color-agua-100: #cff4f9;
+  --color-agua-200: #a2e8f2;
+  --color-agua-400: #2fc3dc;
+  --color-agua-500: #12a6c2;
+  --color-agua-600: #0d84a1;
+  --color-agua-700: #116a82;
+  --color-agua-800: #15566a;
+  --color-agua-900: #0b3341;
+  --color-areia-50: #fbf8f3;
+  --color-areia-100: #f4eee3;
+  --color-areia-200: #e8dcc6;
+  --color-sol-400: #fbbf47;
+  --color-sol-500: #f59e0b;
+  --color-coral-500: #ef5b4c;
+  --color-coral-600: #d6402f;
+  --color-verde-500: #16a37a;
+  --color-verde-600: #0f8762;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-areia-50);
+  color: #12303b;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* números alinhados em tabelas e cartões */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* foco visível para teclado */
+:focus-visible {
+  outline: 2px solid var(--color-agua-500);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .cartao {
+    @apply rounded-2xl border border-areia-200 bg-white shadow-[0_1px_2px_rgba(11,51,65,0.04)];
+  }
+  .rotulo {
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-agua-900/60;
+  }
+  .campo {
+    @apply w-full rounded-xl border border-areia-200 bg-white px-3 py-2 text-sm text-agua-900 shadow-inner outline-none transition placeholder:text-agua-900/30 focus:border-agua-400 focus:ring-2 focus:ring-agua-100;
+  }
+  .botao {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-agua-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-agua-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .botao-sec {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-areia-200 bg-white px-3 py-2 text-sm font-medium text-agua-800 transition hover:bg-areia-100;
+  }
+  .botao-perigo {
+    @apply inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-coral-600 transition hover:bg-coral-500/10;
+  }
+  .tabela {
+    @apply w-full text-left text-sm;
+  }
+  .tabela th {
+    @apply border-b border-areia-200 bg-areia-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-agua-900/55;
+  }
+  .tabela td {
+    @apply border-b border-areia-100 px-3 py-2 align-middle;
+  }
+  .tabela tr:hover td {
+    @apply bg-agua-50/50;
+  }
+}

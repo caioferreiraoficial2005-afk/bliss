@@ -1,0 +1,191 @@
+import Link from "next/link";
+import { exigir } from "@/lib/auth";
+import { criarCliente } from "@/lib/supabase/server";
+import { brl, dataBR, DIAS_SEMANA, diaSemana, fimDoMes, hojeISO, mesDaUrl } from "@/lib/formato";
+import { Aviso, SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { BotaoRemover, Formulario } from "@/components/formularios";
+import { removerDia, removerReceita, salvarDia, salvarReceita } from "./actions";
+
+export const metadata = { title: "Faturamento" };
+
+const TIPOS_RECEITA = { passaporte: "Passaporte", evento: "Evento", aluguel_salao: "Aluguel do salão", outro: "Outro" } as const;
+
+type Dia = { id: number; data: string; day_use: number; cozinha_bar: number; taxa_servico: number; observacao: string | null };
+type Receita = { id: number; data: string; tipo: keyof typeof TIPOS_RECEITA; descricao: string | null; valor: number };
+
+export default async function Faturamento({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await exigir("admin", "gerente", "contador", "operador");
+  const p = await searchParams;
+  const mes = mesDaUrl(p.mes);
+  const podeLancar = s.papel !== "contador";
+  const podeRemover = s.papel === "admin" || s.papel === "gerente";
+  const caixa = s.papel === "operador";
+
+  const supabase = await criarCliente();
+  let consultaDias = supabase.from("faturamento_diario").select("id, data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).order("data");
+  let consultaRec = supabase.from("outras_receitas").select("id, data, tipo, descricao, valor").is("excluido_em", null).order("data");
+  if (!caixa) {
+    consultaDias = consultaDias.gte("data", `${mes}-01`).lte("data", fimDoMes(mes));
+    consultaRec = consultaRec.gte("data", `${mes}-01`).lte("data", fimDoMes(mes));
+  }
+  const [{ data: dias = [] }, { data: receitas = [] }] = await Promise.all([consultaDias, consultaRec]);
+  const listaDias = (dias ?? []) as Dia[];
+  const listaRec = (receitas ?? []) as Receita[];
+
+  const editarDia = p.editar ? listaDias.find((d) => d.id === Number(p.editar)) : undefined;
+  const editarRec = p.editarReceita ? listaRec.find((r) => r.id === Number(p.editarReceita)) : undefined;
+
+  const tot = listaDias.reduce(
+    (a, d) => ({ du: a.du + Number(d.day_use), cb: a.cb + Number(d.cozinha_bar), tx: a.tx + Number(d.taxa_servico) }),
+    { du: 0, cb: 0, tx: 0 },
+  );
+  const totRec = listaRec.reduce((a, r) => a + Number(r.valor), 0);
+  const hoje = hojeISO();
+  const jaLancouHoje = listaDias.some((d) => d.data === hoje);
+
+  return (
+    <>
+      <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias · lance o dia de hoje ou de ontem" : "Bilheteria (day use), cozinha/bar e outras receitas"}>
+        {!caixa && <SeletorMes mes={mes} caminho="/faturamento" />}
+      </Titulo>
+
+      {podeLancar && (
+        <section className="cartao mb-6 p-5">
+          <h2 className="mb-1 font-semibold text-agua-900">{editarDia ? `Editar ${dataBR(editarDia.data)}` : "Lançar um dia"}</h2>
+          {!editarDia && !jaLancouHoje && <p className="mb-3 text-xs text-sol-500">Hoje ainda não tem lançamento.</p>}
+          <Formulario acao={salvarDia} rotuloBotao={editarDia ? "Salvar alteração" : "Lançar dia"} limparAoSalvar={!editarDia}>
+            {editarDia && <input type="hidden" name="id" value={editarDia.id} />}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div>
+                <label className="rotulo">Data</label>
+                <input type="date" name="data" required defaultValue={editarDia?.data ?? hoje} max={hoje} className="campo" />
+              </div>
+              <div>
+                <label className="rotulo">Day use (R$)</label>
+                <input name="day_use" inputMode="decimal" required placeholder="0,00" defaultValue={editarDia?.day_use ?? ""} className="campo num" />
+              </div>
+              <div>
+                <label className="rotulo">Cozinha/bar (R$)</label>
+                <input name="cozinha_bar" inputMode="decimal" required placeholder="0,00" defaultValue={editarDia?.cozinha_bar ?? ""} className="campo num" />
+              </div>
+              <div>
+                <label className="rotulo">Taxa de serviço (R$)</label>
+                <input name="taxa_servico" inputMode="decimal" placeholder="0,00" defaultValue={editarDia?.taxa_servico ?? ""} className="campo num" />
+              </div>
+              <div>
+                <label className="rotulo">Observação</label>
+                <input name="observacao" maxLength={500} defaultValue={editarDia?.observacao ?? ""} className="campo" />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-agua-900/50">Cozinha/bar com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
+          </Formulario>
+          {editarDia && <Link href={`/faturamento?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+        </section>
+      )}
+
+      <section className="cartao mb-6 overflow-x-auto">
+        <table className="tabela num">
+          <thead>
+            <tr>
+              <th>Data</th><th>Dia</th><th className="text-right">Day use</th><th className="text-right">Cozinha/bar</th>
+              <th className="text-right">Taxa</th><th className="text-right">Líquido</th><th>Obs.</th><th />
+            </tr>
+          </thead>
+          <tbody>
+            {listaDias.map((d) => {
+              const liquido = Number(d.day_use) + Number(d.cozinha_bar) - Number(d.taxa_servico);
+              return (
+                <tr key={d.id}>
+                  <td>{dataBR(d.data)}</td>
+                  <td className="text-agua-900/60">{DIAS_SEMANA[diaSemana(d.data)]}</td>
+                  <td className="text-right">{brl(d.day_use)}</td>
+                  <td className="text-right">{brl(d.cozinha_bar)}</td>
+                  <td className="text-right text-agua-900/60">{brl(d.taxa_servico)}</td>
+                  <td className="text-right font-semibold">{brl(liquido)}</td>
+                  <td className="max-w-48 truncate text-xs text-sol-500" title={d.observacao ?? ""}>{d.observacao}</td>
+                  <td className="whitespace-nowrap text-right">
+                    <div className="flex justify-end gap-1">
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?mes=${mes}&editar=${d.id}`}>Editar</Link>}
+                      {podeRemover && <BotaoRemover acao={removerDia} id={d.id} />}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          {listaDias.length > 0 && (
+            <tfoot>
+              <tr className="font-semibold text-agua-900">
+                <td className="px-3 py-3" colSpan={2}>{listaDias.length} dias</td>
+                <td className="px-3 text-right">{brl(tot.du)}</td>
+                <td className="px-3 text-right">{brl(tot.cb)}</td>
+                <td className="px-3 text-right">{brl(tot.tx)}</td>
+                <td className="px-3 text-right">{brl(tot.du + tot.cb - tot.tx)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+        {listaDias.length === 0 && <Vazio>Nenhum dia lançado neste período.</Vazio>}
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
+        {podeLancar && (
+          <div className="cartao p-5">
+            <h2 className="mb-3 font-semibold text-agua-900">{editarRec ? "Editar receita" : "Outra receita"}</h2>
+            <Formulario acao={salvarReceita} limparAoSalvar={!editarRec}>
+              {editarRec && <input type="hidden" name="id" value={editarRec.id} />}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="rotulo">Data</label>
+                  <input type="date" name="data" required defaultValue={editarRec?.data ?? hoje} className="campo" />
+                </div>
+                <div>
+                  <label className="rotulo">Tipo</label>
+                  <select name="tipo" required defaultValue={editarRec?.tipo ?? "passaporte"} className="campo">
+                    {Object.entries(TIPOS_RECEITA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="rotulo">Valor (R$)</label>
+                  <input name="valor" inputMode="decimal" required defaultValue={editarRec?.valor ?? ""} className="campo num" />
+                </div>
+                <div>
+                  <label className="rotulo">Descrição</label>
+                  <input name="descricao" maxLength={200} defaultValue={editarRec?.descricao ?? ""} className="campo" />
+                </div>
+              </div>
+            </Formulario>
+          </div>
+        )}
+        <div className="cartao overflow-x-auto">
+          <div className="flex items-center justify-between px-4 pt-4">
+            <h2 className="font-semibold text-agua-900">Outras receitas</h2>
+            <span className="num text-sm font-semibold text-agua-700">{brl(totRec)}</span>
+          </div>
+          <table className="tabela num mt-2">
+            <tbody>
+              {listaRec.map((r) => (
+                <tr key={r.id}>
+                  <td>{dataBR(r.data)}</td>
+                  <td>{TIPOS_RECEITA[r.tipo]}</td>
+                  <td className="text-xs text-agua-900/60">{r.descricao}</td>
+                  <td className="text-right font-semibold">{brl(r.valor)}</td>
+                  <td className="text-right">
+                    <div className="flex justify-end gap-1">
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?mes=${mes}&editarReceita=${r.id}`}>Editar</Link>}
+                      {podeRemover && <BotaoRemover acao={removerReceita} id={r.id} />}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {listaRec.length === 0 && <Vazio>Nenhuma receita extra.</Vazio>}
+        </div>
+      </section>
+
+      {caixa && <div className="mt-6"><Aviso>Como caixa, você só corrige o que lançou nas últimas 12 horas. Para mudar algo mais antigo, peça ao gerente.</Aviso></div>}
+    </>
+  );
+}

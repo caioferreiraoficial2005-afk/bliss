@@ -1,0 +1,25 @@
+# dependências e build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# segredos — NUNCA subir
+.env
+.env.*
+!.env.example
+
+# dados da empresa (planilhas, exportações, SQL com nomes e salários)
+dados/
+*.xlsx
+*.xls
+*.csv
+
+# sistema
+.DS_Store
+*.log
+__pycache__/
+.vercel

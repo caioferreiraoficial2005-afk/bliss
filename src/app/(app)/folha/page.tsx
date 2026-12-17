@@ -1,0 +1,182 @@
+import Link from "next/link";
+import { exigir } from "@/lib/auth";
+import { criarCliente } from "@/lib/supabase/server";
+import { brl, mesDaUrl } from "@/lib/formato";
+import { Aviso, SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { BotaoRemover, Formulario } from "@/components/formularios";
+import { gerarFolha, removerLancamento, salvarFuncionario, salvarLancamento } from "./actions";
+
+export const metadata = { title: "Funcionários e folha" };
+
+type Func = { id: number; nome: string; setor: string | null; funcao: string | null; salario_base: number | null; ativo: boolean };
+type Lanc = { id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number };
+
+export default async function Folha({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await exigir("admin", "contador");
+  const p = await searchParams;
+  const mes = mesDaUrl(p.mes);
+  const admin = s.papel === "admin";
+
+  const supabase = await criarCliente();
+  const [{ data: f }, { data: l }] = await Promise.all([
+    supabase.from("funcionarios").select("id, nome, setor, funcao, salario_base, ativo").is("excluido_em", null).order("ativo", { ascending: false }).order("nome"),
+    supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
+  ]);
+  const funcionarios = (f ?? []) as Func[];
+  const lancamentos = (l ?? []) as Lanc[];
+  const nome = new Map(funcionarios.map((x) => [x.id, x.nome]));
+  const total = lancamentos.reduce((a, x) => a + Number(x.salario) + Number(x.hora_extra) + Number(x.outros), 0);
+  const editarLanc = p.editar ? lancamentos.find((x) => x.id === Number(p.editar)) : undefined;
+  const editarFunc = p.funcionario ? funcionarios.find((x) => x.id === Number(p.funcionario)) : undefined;
+  const ativos = funcionarios.filter((x) => x.ativo);
+
+  return (
+    <>
+      <Titulo titulo="Funcionários e folha" sub="Dados pessoais — só o administrador e o contador veem esta tela">
+        <SeletorMes mes={mes} caminho="/folha" />
+      </Titulo>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <div className="cartao bg-agua-700 p-4 text-white">
+          <p className="text-xs font-semibold uppercase tracking-wide text-agua-100">Folha do mês</p>
+          <p className="num mt-1 text-2xl font-bold">{brl(total)}</p>
+        </div>
+        <div className="cartao p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-agua-900/55">Pessoas na folha</p>
+          <p className="num mt-1 text-2xl font-bold text-agua-900">{new Set(lancamentos.map((x) => x.funcionario_id)).size}</p>
+        </div>
+        <div className="cartao p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-agua-900/55">Funcionários ativos</p>
+          <p className="num mt-1 text-2xl font-bold text-agua-900">{ativos.length}</p>
+        </div>
+      </div>
+
+      {admin && lancamentos.length === 0 && (
+        <form action={gerarFolha} className="mb-6">
+          <input type="hidden" name="mes" value={mes} />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sol-400/40 bg-sol-400/10 px-4 py-3 text-sm">
+            <span>A folha deste mês está vazia.</span>
+            <button className="botao-sec">Gerar com os {ativos.length} ativos e o salário-base</button>
+          </div>
+        </form>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+        <section className="space-y-6">
+          {admin && (
+            <div className="cartao p-5">
+              <h2 className="mb-3 font-semibold text-agua-900">{editarLanc ? "Editar lançamento" : "Lançar na folha"}</h2>
+              <Formulario acao={salvarLancamento} limparAoSalvar={!editarLanc}>
+                {editarLanc && <input type="hidden" name="id" value={editarLanc.id} />}
+                <input type="hidden" name="competencia" value={mes} />
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="sm:col-span-2 lg:col-span-1">
+                    <label className="rotulo">Funcionário</label>
+                    <select name="funcionario_id" required defaultValue={editarLanc?.funcionario_id ?? ""} className="campo">
+                      <option value="" disabled>Escolha…</option>
+                      {funcionarios.map((x) => <option key={x.id} value={x.id}>{x.nome}{x.ativo ? "" : " (inativo)"}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="rotulo">Salário (R$)</label>
+                    <input name="salario" inputMode="decimal" required defaultValue={editarLanc?.salario ?? ""} className="campo num" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Hora extra (R$)</label>
+                    <input name="hora_extra" inputMode="decimal" defaultValue={editarLanc?.hora_extra || ""} className="campo num" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Outros (R$)</label>
+                    <input name="outros" inputMode="decimal" defaultValue={editarLanc?.outros || ""} placeholder="gratificação…" className="campo num" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="rotulo">Descrição</label>
+                    <input name="descricao" maxLength={120} defaultValue={editarLanc?.descricao ?? ""} className="campo" />
+                  </div>
+                </div>
+              </Formulario>
+              {editarLanc && <Link href={`/folha?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+            </div>
+          )}
+
+          <div className="cartao overflow-x-auto">
+            <table className="tabela num">
+              <thead><tr><th>Funcionário</th><th>Descrição</th><th className="text-right">Salário</th><th className="text-right">H. extra</th><th className="text-right">Outros</th><th /></tr></thead>
+              <tbody>
+                {lancamentos.map((x) => (
+                  <tr key={x.id}>
+                    <td className="font-medium">{nome.get(x.funcionario_id)}</td>
+                    <td className="text-xs text-agua-900/60">{x.descricao}</td>
+                    <td className="text-right">{brl(x.salario)}</td>
+                    <td className="text-right">{Number(x.hora_extra) ? brl(x.hora_extra) : "—"}</td>
+                    <td className="text-right">{Number(x.outros) ? brl(x.outros) : "—"}</td>
+                    <td className="whitespace-nowrap text-right">
+                      {admin && (
+                        <div className="flex justify-end gap-1">
+                          <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&editar=${x.id}`}>Editar</Link>
+                          <BotaoRemover acao={removerLancamento} id={x.id} />
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {lancamentos.length === 0 && <Vazio>Nenhum lançamento de folha neste mês.</Vazio>}
+          </div>
+        </section>
+
+        <section className="space-y-6">
+          {admin && (
+            <div className="cartao p-5">
+              <h2 className="mb-3 font-semibold text-agua-900">{editarFunc ? `Editar ${editarFunc.nome}` : "Novo funcionário"}</h2>
+              <Formulario acao={salvarFuncionario} limparAoSalvar={!editarFunc}>
+                {editarFunc && <input type="hidden" name="id" value={editarFunc.id} />}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label className="rotulo">Nome</label>
+                    <input name="nome" required maxLength={120} defaultValue={editarFunc?.nome ?? ""} className="campo" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Setor</label>
+                    <input name="setor" maxLength={60} defaultValue={editarFunc?.setor ?? ""} className="campo" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Função</label>
+                    <input name="funcao" maxLength={60} defaultValue={editarFunc?.funcao ?? ""} className="campo" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Salário-base (R$)</label>
+                    <input name="salario_base" inputMode="decimal" defaultValue={editarFunc?.salario_base ?? ""} className="campo num" />
+                  </div>
+                  <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                    <input type="checkbox" name="ativo" defaultChecked={editarFunc?.ativo ?? true} className="h-4 w-4 accent-agua-600" /> Ativo
+                  </label>
+                </div>
+              </Formulario>
+              {editarFunc && <Link href={`/folha?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+            </div>
+          )}
+          <div className="cartao overflow-x-auto">
+            <h2 className="px-4 pt-4 font-semibold text-agua-900">Equipe</h2>
+            <table className="tabela num mt-2">
+              <tbody>
+                {funcionarios.map((x) => (
+                  <tr key={x.id} className={x.ativo ? "" : "opacity-50"}>
+                    <td>
+                      <p className="font-medium">{x.nome}</p>
+                      <p className="text-xs text-agua-900/55">{[x.setor, x.funcao].filter(Boolean).join(" · ")}</p>
+                    </td>
+                    <td className="text-right">{x.salario_base ? brl(x.salario_base) : "—"}</td>
+                    <td className="text-right">{admin && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&funcionario=${x.id}`}>Editar</Link>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Aviso>Funcionário que saiu: desmarque &quot;Ativo&quot;. O histórico de folha dele continua guardado.</Aviso>
+        </section>
+      </div>
+    </>
+  );
+}

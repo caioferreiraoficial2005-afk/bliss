@@ -1,0 +1,227 @@
+import Link from "next/link";
+import { exigir } from "@/lib/auth";
+import { criarCliente } from "@/lib/supabase/server";
+import { brl, dataBR, hojeISO, mesDaUrl } from "@/lib/formato";
+import { SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { BotaoRemover, Formulario } from "@/components/formularios";
+import { copiarFixas, removerDespesa, salvarDespesa } from "./actions";
+
+export const metadata = { title: "Despesas" };
+
+type Despesa = {
+  id: number; competencia: string; data: string | null; tipo: "variavel" | "fixa"; categoria: string;
+  fornecedor: string | null; descricao: string | null; setor: string | null; valor: number;
+  numero_nota: string | null; chave_nfe: string | null; anexo_path: string | null;
+};
+
+export default async function Despesas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await exigir("admin", "gerente", "contador");
+  const p = await searchParams;
+  const mes = mesDaUrl(p.mes);
+  const filtro = p.tipo === "fixa" || p.tipo === "variavel" ? p.tipo : null;
+  const podeEditar = s.papel !== "contador";
+
+  const supabase = await criarCliente();
+  const [{ data }, { data: cats }] = await Promise.all([
+    supabase
+      .from("despesas")
+      .select("id, competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe, anexo_path")
+      .eq("competencia", `${mes}-01`)
+      .is("excluido_em", null)
+      .order("tipo")
+      .order("categoria")
+      .order("data", { nullsFirst: true }),
+    supabase.from("despesas").select("categoria").is("excluido_em", null).limit(1000),
+  ]);
+  const todas = (data ?? []) as Despesa[];
+  const lista = filtro ? todas.filter((d) => d.tipo === filtro) : todas;
+  const categorias = [...new Set((cats ?? []).map((c) => c.categoria))].sort();
+  const editar = p.editar ? todas.find((d) => d.id === Number(p.editar)) : undefined;
+
+  const totalVar = todas.filter((d) => d.tipo === "variavel").reduce((a, d) => a + Number(d.valor), 0);
+  const totalFixa = todas.filter((d) => d.tipo === "fixa").reduce((a, d) => a + Number(d.valor), 0);
+  const porCategoria = Object.entries(
+    lista.reduce<Record<string, number>>((a, d) => ({ ...a, [d.categoria]: (a[d.categoria] ?? 0) + Number(d.valor) }), {}),
+  ).sort((x, y) => y[1] - x[1]);
+  const maior = porCategoria[0]?.[1] ?? 1;
+  const semNota = todas.filter((d) => d.valor >= 500 && !d.numero_nota && !d.chave_nfe && !d.anexo_path).length;
+  const semFixas = totalFixa === 0;
+
+  const url = (extra: Record<string, string>) => `/despesas?${new URLSearchParams({ mes, ...(filtro ? { tipo: filtro } : {}), ...extra })}`;
+
+  return (
+    <>
+      <Titulo titulo="Despesas" sub="Compras do dia a dia (variáveis) e contas do mês (fixas)">
+        <SeletorMes mes={mes} caminho="/despesas" />
+      </Titulo>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Resumo rotulo="Variáveis" valor={totalVar} />
+        <Resumo rotulo="Fixas" valor={totalFixa} />
+        <Resumo rotulo="Total (sem folha)" valor={totalVar + totalFixa} destaque />
+      </div>
+
+      {podeEditar && semFixas && (
+        <form action={copiarFixas} className="mb-6">
+          <input type="hidden" name="mes" value={mes} />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sol-400/40 bg-sol-400/10 px-4 py-3 text-sm">
+            <span>Este mês ainda não tem despesas fixas (energia, internet, sistemas…).</span>
+            <button className="botao-sec">Copiar as fixas do mês anterior</button>
+          </div>
+        </form>
+      )}
+
+      {podeEditar && (
+        <section className="cartao mb-6 p-5">
+          <h2 className="mb-3 font-semibold text-agua-900">{editar ? "Editar despesa" : "Lançar despesa"}</h2>
+          <Formulario acao={salvarDespesa} limparAoSalvar={!editar} rotuloBotao={editar ? "Salvar alteração" : "Lançar despesa"}>
+            {editar && <input type="hidden" name="id" value={editar.id} />}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="rotulo">Mês da despesa</label>
+                <input type="month" name="competencia" required defaultValue={editar?.competencia.slice(0, 7) ?? mes} className="campo" />
+              </div>
+              <div>
+                <label className="rotulo">Data da compra</label>
+                <input type="date" name="data" defaultValue={editar?.data ?? hojeISO()} className="campo" />
+              </div>
+              <div>
+                <label className="rotulo">Tipo</label>
+                <select name="tipo" defaultValue={editar?.tipo ?? "variavel"} className="campo">
+                  <option value="variavel">Variável (compra)</option>
+                  <option value="fixa">Fixa (conta do mês)</option>
+                </select>
+              </div>
+              <div>
+                <label className="rotulo">Valor (R$)</label>
+                <input name="valor" inputMode="decimal" required placeholder="0,00" defaultValue={editar?.valor ?? ""} className="campo num" />
+              </div>
+              <div>
+                <label className="rotulo">Categoria</label>
+                <input name="categoria" list="categorias" required maxLength={60} defaultValue={editar?.categoria ?? ""} placeholder="COZINHA, BAR…" className="campo" />
+                <datalist id="categorias">{categorias.map((c) => <option key={c} value={c} />)}</datalist>
+              </div>
+              <div>
+                <label className="rotulo">Fornecedor</label>
+                <input name="fornecedor" maxLength={120} defaultValue={editar?.fornecedor ?? ""} className="campo" />
+              </div>
+              <div>
+                <label className="rotulo">Descrição</label>
+                <input name="descricao" maxLength={200} defaultValue={editar?.descricao ?? ""} className="campo" />
+              </div>
+              <div>
+                <label className="rotulo">Setor</label>
+                <input name="setor" maxLength={60} defaultValue={editar?.setor ?? ""} placeholder="Cozinha, piscina…" className="campo" />
+              </div>
+            </div>
+            <fieldset className="mt-4 rounded-xl border border-dashed border-areia-200 p-3">
+              <legend className="px-1 text-xs font-semibold text-agua-900/60">🧾 Nota fiscal (opcional)</legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="rotulo">Número da nota</label>
+                  <input name="numero_nota" maxLength={30} defaultValue={editar?.numero_nota ?? ""} className="campo" />
+                </div>
+                <div>
+                  <label className="rotulo">Chave (44 números)</label>
+                  <input name="chave_nfe" inputMode="numeric" maxLength={60} defaultValue={editar?.chave_nfe ?? ""} className="campo num text-xs" />
+                </div>
+                <div>
+                  <label className="rotulo">Arquivo (PDF, XML ou foto)</label>
+                  <input type="file" name="anexo" accept=".pdf,.xml,image/jpeg,image/png,image/webp" className="campo file:mr-2 file:rounded-lg file:border-0 file:bg-agua-50 file:px-2 file:py-1 file:text-agua-700" />
+                  {editar?.anexo_path && <p className="mt-1 text-xs text-agua-900/50">Já tem arquivo. Enviar outro substitui.</p>}
+                </div>
+              </div>
+            </fieldset>
+          </Formulario>
+          {editar && <Link href={url({})} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+        </section>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+        <section className="cartao overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-2 px-4 pt-4 text-sm">
+            {[
+              ["Todas", null],
+              ["Variáveis", "variavel"],
+              ["Fixas", "fixa"],
+            ].map(([r, v]) => (
+              <Link
+                key={r}
+                href={`/despesas?${new URLSearchParams({ mes, ...(v ? { tipo: v } : {}) })}`}
+                className={`rounded-full px-3 py-1 ${filtro === v ? "bg-agua-600 text-white" : "bg-areia-100 text-agua-800 hover:bg-areia-200"}`}
+              >
+                {r}
+              </Link>
+            ))}
+            {semNota > 0 && <span className="ml-auto text-xs text-sol-500">{semNota} despesa(s) acima de R$ 500 sem nota</span>}
+          </div>
+          <table className="tabela num mt-3">
+            <thead>
+              <tr><th>Data</th><th>Categoria</th><th>Fornecedor / descrição</th><th className="text-right">Valor</th><th>Nota</th><th /></tr>
+            </thead>
+            <tbody>
+              {lista.map((d) => (
+                <tr key={d.id}>
+                  <td className="whitespace-nowrap">{dataBR(d.data)}</td>
+                  <td className="whitespace-nowrap">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${d.tipo === "fixa" ? "bg-agua-100 text-agua-800" : "bg-areia-100 text-agua-900/70"}`}>{d.categoria}</span>
+                  </td>
+                  <td className="min-w-60">
+                    <p className="font-medium">{d.fornecedor ?? "—"}</p>
+                    {d.descricao && <p className="text-xs text-agua-900/55">{d.descricao}</p>}
+                  </td>
+                  <td className="text-right font-semibold">{brl(d.valor)}</td>
+                  <td className="text-xs">
+                    {d.anexo_path ? (
+                      <a href={`/despesas/nota/${d.id}`} target="_blank" rel="noopener noreferrer" className="text-agua-600 underline">Abrir</a>
+                    ) : d.numero_nota || d.chave_nfe ? (
+                      <span title={d.chave_nfe ?? ""}>nº {d.numero_nota ?? "—"}</span>
+                    ) : (
+                      <span className="text-agua-900/30">—</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap text-right">
+                    {podeEditar && (
+                      <div className="flex justify-end gap-1">
+                        <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={url({ editar: String(d.id) })}>Editar</Link>
+                        <BotaoRemover acao={removerDespesa} id={d.id} />
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {lista.length === 0 && <Vazio>Nenhuma despesa neste mês.</Vazio>}
+        </section>
+
+        <aside className="cartao h-fit p-4">
+          <h2 className="mb-3 font-semibold text-agua-900">Onde o dinheiro foi</h2>
+          <ul className="space-y-2">
+            {porCategoria.map(([cat, v]) => (
+              <li key={cat}>
+                <div className="flex justify-between text-xs">
+                  <span className="truncate pr-2">{cat}</span>
+                  <span className="num font-semibold">{brl(v)}</span>
+                </div>
+                <div className="mt-1 h-2 rounded-full bg-areia-100">
+                  <div className="h-2 rounded-full bg-agua-400" style={{ width: `${Math.max(3, (v / maior) * 100)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {porCategoria.length === 0 && <p className="text-sm text-agua-900/45">Sem dados.</p>}
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function Resumo({ rotulo, valor, destaque }: { rotulo: string; valor: number; destaque?: boolean }) {
+  return (
+    <div className={`cartao p-4 ${destaque ? "bg-agua-700 text-white" : ""}`}>
+      <p className={`text-xs font-semibold uppercase tracking-wide ${destaque ? "text-agua-100" : "text-agua-900/55"}`}>{rotulo}</p>
+      <p className="num mt-1 text-2xl font-bold">{brl(valor)}</p>
+    </div>
+  );
+}
