@@ -5,7 +5,7 @@ import { FormLogin } from "./form-login";
 export const metadata = { title: "Entrar" };
 
 // Imagens em /public. Ligue cada uma quando o arquivo existir.
-const IMAGENS = { fundo: false, fundoCelular: false, logo: false };
+const IMAGENS = { fundo: true, fundoCelular: true, logo: false };
 
 export default async function LoginPage({
   searchParams,
