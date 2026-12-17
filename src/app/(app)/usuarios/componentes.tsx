@@ -13,7 +13,7 @@ function CaixaSenha({ r }: { r: ResultadoSenha }) {
   if (!r.senha) return <p role="status" className="mt-3 text-sm text-verde-600">{r.mensagem}</p>;
   const texto = `Seu acesso ao sistema do Bliss:\nE-mail: ${r.email}\nSenha provisória: ${r.senha}\nNo primeiro acesso o sistema vai pedir para você criar a sua própria senha.`;
   return (
-    <div role="status" className="mt-3 rounded-xl border-2 border-dashed border-sol-400 bg-sol-400/10 p-4 text-sm">
+    <div role="status" className="mt-3 rounded-2xl bg-agua-50 p-4 text-sm">
       <p className="font-semibold text-agua-900">{r.mensagem}</p>
       <p className="mt-1 text-agua-900/70">Senha provisória (aparece só agora — passe para a pessoa pessoalmente ou por mensagem):</p>
       <p className="num mt-2 select-all rounded-lg bg-white px-3 py-2 text-center text-lg font-bold tracking-wide text-agua-900" data-senha>{r.senha}</p>
@@ -88,7 +88,7 @@ export function AcoesUsuario({ id, email }: { id: string; email: string }) {
           disabled={pSenha}
           onClick={() => disparar(execSenha, "Gerar uma nova senha provisória? A senha atual dessa pessoa deixa de funcionar e ela sai de todos os aparelhos.")}
         >
-          🔑 Redefinir senha
+          Redefinir senha
         </button>
         {(
           <button
@@ -97,7 +97,7 @@ export function AcoesUsuario({ id, email }: { id: string; email: string }) {
             disabled={p2fa}
             onClick={() => disparar(exec2fa, "Resetar o 2FA? Use quando a pessoa trocou ou perdeu o celular. Ela vai cadastrar de novo no próximo acesso.")}
           >
-            📱 Resetar 2FA
+            Resetar 2FA
           </button>
         )}
       </div>
@@ -117,12 +117,12 @@ export function Interruptor2FA({ ligado, acao }: { ligado: boolean; acao: (f: Fo
           : "Ligar o 2FA? Administrador, gerente e contador vão precisar do app Google Authenticator no celular. Você mesmo vai cadastrar o seu logo em seguida.";
         if (!confirm(msg)) e.preventDefault();
       }}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${ligado ? "border-verde-500/30 bg-verde-500/5" : "border-sol-400/50 bg-sol-400/10"}`}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-areia-100 p-5`}
     >
       <input type="hidden" name="exigir" value={ligado ? "false" : "true"} />
       <div className="text-sm">
         <p className="font-semibold text-agua-900">
-          🔐 Verificação em duas etapas (2FA): {ligado ? <span className="text-verde-600">LIGADA</span> : <span className="text-sol-500">DESLIGADA</span>}
+          Verificação em duas etapas: {ligado ? <span className="text-verde-600">ligada</span> : <span className="text-agua-900/50">desligada</span>}
         </p>
         <p className="text-xs text-agua-900/60">
           {ligado
@@ -130,7 +130,7 @@ export function Interruptor2FA({ ligado, acao }: { ligado: boolean; acao: (f: Fo
             : "O acesso depende só da senha. Recomendado ligar quando todos tiverem o app Google Authenticator no celular."}
         </p>
       </div>
-      <button className={ligado ? "botao-sec" : "botao"}>{ligado ? "Desligar" : "Ligar 2FA"}</button>
+      <button className={ligado ? "botao-sec" : "botao"}>{ligado ? "Desligar" : "Ligar"}</button>
     </form>
   );
 }

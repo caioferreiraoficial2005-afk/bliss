@@ -1,0 +1,126 @@
+import writeExcelFile from "write-excel-file/node";
+import { lerSessao } from "@/lib/auth";
+import { criarCliente } from "@/lib/supabase/server";
+import { DIAS_SEMANA, diaSemana } from "@/lib/formato";
+import { filtroDespesas, mesesDaFolha, periodoDaUrl } from "@/lib/periodo";
+
+/**
+ * Exporta o período escolhido para um arquivo Excel (.xlsx), uma aba por assunto.
+ * As consultas passam pelo RLS: cada pessoa só exporta o que já pode ver na tela.
+ */
+type Celula = { value: string | number | Date; type?: unknown; format?: string; fontWeight?: "bold" } | null;
+
+const n = (v: unknown) => Number(v ?? 0);
+const txt = (v: unknown): Celula => (v === null || v === undefined || v === "" ? null : { value: String(v) });
+const dinheiro = (v: unknown, negrito = false): Celula => ({ value: n(v), type: Number, format: "#,##0.00", ...(negrito ? { fontWeight: "bold" as const } : {}) });
+const data = (iso: string | null): Celula => {
+  if (!iso) return null;
+  const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return { value: new Date(Date.UTC(a, m - 1, d)), type: Date, format: "dd/mm/yyyy" };
+};
+const cabecalho = (...nomes: string[]): Celula[] => nomes.map((x) => ({ value: x, fontWeight: "bold" as const }));
+const mes = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+export async function GET(req: Request) {
+  const s = await lerSessao();
+  if (!s || ((s.precisa2FA || s.temFator) && s.nivel !== "aal2") || s.trocarSenha || !["admin", "gerente", "contador"].includes(s.papel)) {
+    return new Response("Sem permissão", { status: 403 });
+  }
+  const per = periodoDaUrl(Object.fromEntries(new URL(req.url).searchParams));
+  const veFolha = s.papel === "admin" || s.papel === "contador";
+  const fm = mesesDaFolha(per);
+
+  const supabase = await criarCliente();
+  const [{ data: dias }, { data: receitas }, { data: despesas }, { data: folha }, { data: funcs }] = await Promise.all([
+    supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).gte("data", per.de).lte("data", per.ate).order("data"),
+    supabase.from("outras_receitas").select("data, tipo, descricao, valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate).order("data"),
+    supabase.from("despesas").select("competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe").is("excluido_em", null).or(filtroDespesas(per)).order("competencia").order("categoria"),
+    veFolha
+      ? supabase.from("folha").select("competencia, funcionario_id, descricao, salario, hora_extra, outros").is("excluido_em", null).gte("competencia", fm.de).lte("competencia", fm.ate).order("competencia")
+      : Promise.resolve({ data: [] as never[] }),
+    veFolha ? supabase.from("funcionarios").select("id, nome") : Promise.resolve({ data: [] as never[] }),
+  ]);
+  const D = dias ?? [], R = receitas ?? [], E = despesas ?? [], F = folha ?? [];
+  const nomes = new Map((funcs ?? []).map((f: { id: number; nome: string }) => [f.id, f.nome]));
+
+  const dayUse = D.reduce((a, x) => a + n(x.day_use), 0);
+  const bar = D.reduce((a, x) => a + n(x.cozinha_bar) - n(x.taxa_servico), 0);
+  const outras = R.reduce((a, x) => a + n(x.valor), 0);
+  const compras = E.filter((x) => x.tipo === "variavel").reduce((a, x) => a + n(x.valor), 0);
+  const fixas = E.filter((x) => x.tipo === "fixa").reduce((a, x) => a + n(x.valor), 0);
+  const totalFolha = F.reduce((a, x) => a + n(x.salario) + n(x.hora_extra) + n(x.outros), 0);
+  const fat = dayUse + bar + outras;
+
+  const resumo: Celula[][] = [
+    [{ value: "Bliss — resumo do período", fontWeight: "bold" }, null],
+    [{ value: "Período" }, { value: `${per.de.split("-").reverse().join("/")} a ${per.ate.split("-").reverse().join("/")}` }],
+    [null, null],
+    [{ value: "Day use" }, dinheiro(dayUse)],
+    [{ value: "Cozinha/bar (sem taxa de serviço)" }, dinheiro(bar)],
+    [{ value: "Outras receitas" }, dinheiro(outras)],
+    [{ value: "Faturamento", fontWeight: "bold" }, dinheiro(fat, true)],
+    [null, null],
+    ...(veFolha ? [[{ value: "Folha" }, dinheiro(totalFolha)] as Celula[]] : []),
+    [{ value: "Compras (despesas variáveis)" }, dinheiro(compras)],
+    [{ value: "Contas fixas" }, dinheiro(fixas)],
+    [{ value: "Despesas", fontWeight: "bold" }, dinheiro(compras + fixas + (veFolha ? totalFolha : 0), true)],
+    ...(veFolha ? [[null, null] as Celula[], [{ value: "Lucro", fontWeight: "bold" }, dinheiro(fat - compras - fixas - totalFolha, true)] as Celula[]] : []),
+    ...(per.modo === "intervalo" ? [[null, null] as Celula[], [{ value: "Obs.: em datas soltas, a folha e as contas sem data contam o mês inteiro." }, null] as Celula[]] : []),
+  ];
+
+  const abas = [
+    { sheet: "Resumo", data: resumo, columns: [{ width: 36 }, { width: 24 }] },
+    {
+      sheet: "Faturamento",
+      stickyRowsCount: 1,
+      columns: [{ width: 12 }, { width: 8 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 40 }],
+      data: [
+        cabecalho("Data", "Dia", "Day use", "Cozinha/bar", "Taxa de serviço", "Líquido", "Observação"),
+        ...D.map((x): Celula[] => [data(x.data), txt(DIAS_SEMANA[diaSemana(x.data)]), dinheiro(x.day_use), dinheiro(x.cozinha_bar), dinheiro(x.taxa_servico), dinheiro(n(x.day_use) + n(x.cozinha_bar) - n(x.taxa_servico)), txt(x.observacao)]),
+        [{ value: "Total", fontWeight: "bold" }, null, dinheiro(dayUse, true), dinheiro(D.reduce((a, x) => a + n(x.cozinha_bar), 0), true), dinheiro(D.reduce((a, x) => a + n(x.taxa_servico), 0), true), dinheiro(dayUse + bar, true), null],
+      ],
+    },
+    {
+      sheet: "Outras receitas",
+      stickyRowsCount: 1,
+      columns: [{ width: 12 }, { width: 18 }, { width: 50 }, { width: 14 }],
+      data: [
+        cabecalho("Data", "Tipo", "Descrição", "Valor"),
+        ...R.map((x): Celula[] => [data(x.data), txt({ passaporte: "Passaporte", evento: "Evento", aluguel_salao: "Aluguel do salão", outro: "Outro" }[x.tipo as string] ?? x.tipo), txt(x.descricao), dinheiro(x.valor)]),
+        [{ value: "Total", fontWeight: "bold" }, null, null, dinheiro(outras, true)],
+      ],
+    },
+    {
+      sheet: "Despesas",
+      stickyRowsCount: 1,
+      columns: [{ width: 10 }, { width: 12 }, { width: 10 }, { width: 28 }, { width: 34 }, { width: 38 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 48 }],
+      data: [
+        cabecalho("Mês", "Data", "Tipo", "Categoria", "Fornecedor", "Descrição", "Setor", "Valor", "Nº da nota", "Chave da NF-e"),
+        ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(x.tipo === "fixa" ? "Fixa" : "Variável"), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.numero_nota), txt(x.chave_nfe)]),
+        [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas, true), null, null],
+      ],
+    },
+    ...(veFolha
+      ? [{
+          sheet: "Folha",
+          stickyRowsCount: 1,
+          columns: [{ width: 10 }, { width: 30 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }],
+          data: [
+            cabecalho("Mês", "Funcionário", "Descrição", "Salário", "Hora extra", "Outros", "Total"),
+            ...F.map((x): Celula[] => [txt(mes(x.competencia)), txt(nomes.get(x.funcionario_id)), txt(x.descricao), dinheiro(x.salario), dinheiro(x.hora_extra), dinheiro(x.outros), dinheiro(n(x.salario) + n(x.hora_extra) + n(x.outros))]),
+            [{ value: "Total", fontWeight: "bold" as const }, null, null, null, null, null, dinheiro(totalFolha, true)] as Celula[],
+          ],
+        }]
+      : []),
+  ];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const arquivo = await writeExcelFile(abas as any).toBuffer();
+  return new Response(new Uint8Array(arquivo), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="bliss_${per.de}_a_${per.ate}.xlsx"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

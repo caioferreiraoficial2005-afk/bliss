@@ -3,6 +3,7 @@ import { Formulario } from "@/components/formularios";
 import { CamposSenha } from "@/components/campos-senha";
 import { Aviso, Titulo } from "@/components/ui";
 import { trocarMinhaSenha } from "@/app/trocar-senha/actions";
+import { sairDeTodos } from "@/app/login/actions";
 
 export const metadata = { title: "Minha conta" };
 
@@ -22,14 +23,17 @@ export default async function Conta({ searchParams }: { searchParams: Promise<Re
           <p className="mt-3 text-xs text-agua-900/50">Ao trocar, você sai automaticamente dos outros aparelhos.</p>
         </section>
         <section className="cartao h-fit p-5 text-sm">
-          <h2 className="mb-2 font-semibold text-agua-900">Verificação em duas etapas</h2>
+          <h2 className="mb-2 font-semibold text-agua-900">Segurança</h2>
           <p className={s.temFator ? "text-verde-600" : "text-agua-900/60"}>
-            {s.temFator ? "✓ Ativa — o acesso pede o código do celular." : "Não cadastrada."}
+            {s.temFator ? "Verificação em duas etapas ativa." : "Verificação em duas etapas não cadastrada."}
           </p>
           <p className="mt-3 text-xs text-agua-900/55">
             Trocou de celular ou perdeu o app? Peça ao administrador para <b>resetar o 2FA</b>. No próximo acesso você
             cadastra de novo.
           </p>
+          <form action={sairDeTodos} className="mt-5 border-t border-black/5 pt-4">
+            <button className="botao-sec">Sair de todos os aparelhos</button>
+          </form>
         </section>
       </div>
     </>

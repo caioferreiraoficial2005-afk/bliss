@@ -14,10 +14,10 @@ export default async function TrocarSenha() {
   if (!s.trocarSenha) redirect("/");
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-agua-100 to-areia-50 px-4">
-      <div className="cartao w-full max-w-md p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-agua-600">Primeiro acesso</p>
-        <h1 className="mt-1 text-xl font-bold text-agua-900">Crie a sua senha, {s.nome.split(" ")[0]}</h1>
+    <main className="flex min-h-dvh items-center justify-center bg-areia-100 px-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-[0_12px_40px_rgba(0,0,0,0.08)]">
+        <p className="text-sm font-medium text-agua-600">Primeiro acesso</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-agua-900">Crie a sua senha, {s.nome.split(" ")[0]}</h1>
         <p className="mt-2 text-sm text-agua-900/70">
           Você entrou com uma senha provisória. Agora escolha uma senha <b>só sua</b>, que você lembre — ninguém mais
           (nem o administrador) vai saber qual é.

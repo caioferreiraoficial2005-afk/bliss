@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
-import { brl, dataBR, hojeISO, mesDaUrl } from "@/lib/formato";
-import { SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { brl, dataBR, hojeISO } from "@/lib/formato";
+import { filtroDespesas, periodoDaUrl } from "@/lib/periodo";
+import { BotaoExportar, SeletorPeriodo, Titulo, Vazio } from "@/components/ui";
 import { BotaoRemover, Formulario } from "@/components/formularios";
 import { copiarFixas, removerDespesa, salvarDespesa } from "./actions";
 
@@ -17,7 +18,8 @@ type Despesa = {
 export default async function Despesas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await exigir("admin", "gerente", "contador");
   const p = await searchParams;
-  const mes = mesDaUrl(p.mes);
+  const per = periodoDaUrl(p);
+  const mes = per.mes;
   const filtro = p.tipo === "fixa" || p.tipo === "variavel" ? p.tipo : null;
   const podeEditar = s.papel !== "contador";
 
@@ -26,8 +28,8 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
     supabase
       .from("despesas")
       .select("id, competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe, anexo_path")
-      .eq("competencia", `${mes}-01`)
       .is("excluido_em", null)
+      .or(filtroDespesas(per))
       .order("tipo")
       .order("categoria")
       .order("data", { nullsFirst: true }),
@@ -45,14 +47,15 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   ).sort((x, y) => y[1] - x[1]);
   const maior = porCategoria[0]?.[1] ?? 1;
   const semNota = todas.filter((d) => d.valor >= 500 && !d.numero_nota && !d.chave_nfe && !d.anexo_path).length;
-  const semFixas = totalFixa === 0;
+  const semFixas = totalFixa === 0 && per.modo === "mes";
 
-  const url = (extra: Record<string, string>) => `/despesas?${new URLSearchParams({ mes, ...(filtro ? { tipo: filtro } : {}), ...extra })}`;
+  const url = (extra: Record<string, string>) => `/despesas?${per.query}&${new URLSearchParams({ ...(filtro ? { tipo: filtro } : {}), ...extra })}`;
 
   return (
     <>
-      <Titulo titulo="Despesas" sub="Compras do dia a dia (variáveis) e contas do mês (fixas)">
-        <SeletorMes mes={mes} caminho="/despesas" />
+      <Titulo titulo="Despesas" sub="Compras do dia a dia e contas do mês">
+        <SeletorPeriodo per={per} caminho="/despesas" />
+        <BotaoExportar query={per.query} />
       </Titulo>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -114,8 +117,9 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 <input name="setor" maxLength={60} defaultValue={editar?.setor ?? ""} placeholder="Cozinha, piscina…" className="campo" />
               </div>
             </div>
-            <fieldset className="mt-4 rounded-xl border border-dashed border-areia-200 p-3">
-              <legend className="px-1 text-xs font-semibold text-agua-900/60">🧾 Nota fiscal (opcional)</legend>
+            <details className="mt-4 rounded-2xl bg-white/70 p-4" open={Boolean(editar?.numero_nota || editar?.chave_nfe || editar?.anexo_path)}>
+              <summary className="cursor-pointer list-none text-sm font-medium text-agua-600">Adicionar nota fiscal</summary>
+              <div className="h-3" />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="rotulo">Número da nota</label>
@@ -131,7 +135,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   {editar?.anexo_path && <p className="mt-1 text-xs text-agua-900/50">Já tem arquivo. Enviar outro substitui.</p>}
                 </div>
               </div>
-            </fieldset>
+            </details>
           </Formulario>
           {editar && <Link href={url({})} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
         </section>
@@ -147,7 +151,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
             ].map(([r, v]) => (
               <Link
                 key={r}
-                href={`/despesas?${new URLSearchParams({ mes, ...(v ? { tipo: v } : {}) })}`}
+                href={`/despesas?${per.query}${v ? `&tipo=${v}` : ""}`}
                 className={`rounded-full px-3 py-1 ${filtro === v ? "bg-agua-600 text-white" : "bg-areia-100 text-agua-800 hover:bg-areia-200"}`}
               >
                 {r}
@@ -204,8 +208,8 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   <span className="truncate pr-2">{cat}</span>
                   <span className="num font-semibold">{brl(v)}</span>
                 </div>
-                <div className="mt-1 h-2 rounded-full bg-areia-100">
-                  <div className="h-2 rounded-full bg-agua-400" style={{ width: `${Math.max(3, (v / maior) * 100)}%` }} />
+                <div className="mt-1.5 h-1.5 rounded-full bg-black/5">
+                  <div className="h-1.5 rounded-full bg-agua-600" style={{ width: `${Math.max(3, (v / maior) * 100)}%` }} />
                 </div>
               </li>
             ))}
@@ -219,9 +223,9 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
 
 function Resumo({ rotulo, valor, destaque }: { rotulo: string; valor: number; destaque?: boolean }) {
   return (
-    <div className={`cartao p-4 ${destaque ? "bg-agua-700 text-white" : ""}`}>
-      <p className={`text-xs font-semibold uppercase tracking-wide ${destaque ? "text-agua-100" : "text-agua-900/55"}`}>{rotulo}</p>
-      <p className="num mt-1 text-2xl font-bold">{brl(valor)}</p>
+    <div className={`rounded-3xl p-5 ${destaque ? "bg-agua-900 text-white" : "bg-areia-100"}`}>
+      <p className={`text-sm font-medium ${destaque ? "text-white/55" : "text-agua-900/55"}`}>{rotulo}</p>
+      <p className="num mt-1 text-2xl font-semibold tracking-tight">{brl(valor)}</p>
     </div>
   );
 }

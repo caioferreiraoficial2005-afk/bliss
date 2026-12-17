@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
-import { brl, dataBR, DIAS_SEMANA, diaSemana, fimDoMes, hojeISO, mesDaUrl } from "@/lib/formato";
-import { Aviso, SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { brl, dataBR, DIAS_SEMANA, diaSemana, hojeISO } from "@/lib/formato";
+import { periodoDaUrl } from "@/lib/periodo";
+import { Aviso, BotaoExportar, SeletorPeriodo, Titulo, Vazio } from "@/components/ui";
 import { BotaoRemover, Formulario } from "@/components/formularios";
 import { removerDia, removerReceita, salvarDia, salvarReceita } from "./actions";
 
@@ -16,7 +17,7 @@ type Receita = { id: number; data: string; tipo: keyof typeof TIPOS_RECEITA; des
 export default async function Faturamento({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await exigir("admin", "gerente", "contador", "operador");
   const p = await searchParams;
-  const mes = mesDaUrl(p.mes);
+  const per = periodoDaUrl(p);
   const podeLancar = s.papel !== "contador";
   const podeRemover = s.papel === "admin" || s.papel === "gerente";
   const caixa = s.papel === "operador";
@@ -25,8 +26,8 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
   let consultaDias = supabase.from("faturamento_diario").select("id, data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).order("data");
   let consultaRec = supabase.from("outras_receitas").select("id, data, tipo, descricao, valor").is("excluido_em", null).order("data");
   if (!caixa) {
-    consultaDias = consultaDias.gte("data", `${mes}-01`).lte("data", fimDoMes(mes));
-    consultaRec = consultaRec.gte("data", `${mes}-01`).lte("data", fimDoMes(mes));
+    consultaDias = consultaDias.gte("data", per.de).lte("data", per.ate);
+    consultaRec = consultaRec.gte("data", per.de).lte("data", per.ate);
   }
   const [{ data: dias = [] }, { data: receitas = [] }] = await Promise.all([consultaDias, consultaRec]);
   const listaDias = (dias ?? []) as Dia[];
@@ -45,8 +46,8 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias · lance o dia de hoje ou de ontem" : "Bilheteria (day use), cozinha/bar e outras receitas"}>
-        {!caixa && <SeletorMes mes={mes} caminho="/faturamento" />}
+      <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias" : "Day use, cozinha/bar e outras receitas"}>
+        {!caixa && <><SeletorPeriodo per={per} caminho="/faturamento" /><BotaoExportar query={per.query} /></>}
       </Titulo>
 
       {podeLancar && (
@@ -79,7 +80,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             </div>
             <p className="mt-2 text-xs text-agua-900/50">Cozinha/bar com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
           </Formulario>
-          {editarDia && <Link href={`/faturamento?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+          {editarDia && <Link href={`/faturamento?${per.query}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
         </section>
       )}
 
@@ -105,7 +106,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                   <td className="max-w-48 truncate text-xs text-sol-500" title={d.observacao ?? ""}>{d.observacao}</td>
                   <td className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-1">
-                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?mes=${mes}&editar=${d.id}`}>Editar</Link>}
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${per.query}&editar=${d.id}`}>Editar</Link>}
                       {podeRemover && <BotaoRemover acao={removerDia} id={d.id} />}
                     </div>
                   </td>
@@ -173,7 +174,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                   <td className="text-right font-semibold">{brl(r.valor)}</td>
                   <td className="text-right">
                     <div className="flex justify-end gap-1">
-                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?mes=${mes}&editarReceita=${r.id}`}>Editar</Link>}
+                      {podeLancar && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/faturamento?${per.query}&editarReceita=${r.id}`}>Editar</Link>}
                       {podeRemover && <BotaoRemover acao={removerReceita} id={r.id} />}
                     </div>
                   </td>

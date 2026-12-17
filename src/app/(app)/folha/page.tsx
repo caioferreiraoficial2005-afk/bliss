@@ -2,7 +2,7 @@ import Link from "next/link";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { brl, mesDaUrl } from "@/lib/formato";
-import { Aviso, SeletorMes, Titulo, Vazio } from "@/components/ui";
+import { Aviso, BotaoExportar, SeletorMes, Titulo, Vazio } from "@/components/ui";
 import { BotaoRemover, Formulario } from "@/components/formularios";
 import { gerarFolha, removerLancamento, salvarFuncionario, salvarLancamento } from "./actions";
 
@@ -32,22 +32,23 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
 
   return (
     <>
-      <Titulo titulo="Funcionários e folha" sub="Dados pessoais — só o administrador e o contador veem esta tela">
+      <Titulo titulo="Funcionários e folha" sub="Só o administrador e o contador veem esta tela">
         <SeletorMes mes={mes} caminho="/folha" />
+        <BotaoExportar query={`mes=${mes}`} />
       </Titulo>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="cartao bg-agua-700 p-4 text-white">
-          <p className="text-xs font-semibold uppercase tracking-wide text-agua-100">Folha do mês</p>
-          <p className="num mt-1 text-2xl font-bold">{brl(total)}</p>
+        <div className="rounded-3xl bg-agua-900 p-5 text-white">
+          <p className="text-sm font-medium text-white/55">Folha do mês</p>
+          <p className="num mt-1 text-2xl font-semibold tracking-tight">{brl(total)}</p>
         </div>
-        <div className="cartao p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-agua-900/55">Pessoas na folha</p>
-          <p className="num mt-1 text-2xl font-bold text-agua-900">{new Set(lancamentos.map((x) => x.funcionario_id)).size}</p>
+        <div className="cartao p-5">
+          <p className="text-sm font-medium text-agua-900/55">Pessoas na folha</p>
+          <p className="num mt-1 text-2xl font-semibold tracking-tight text-agua-900">{new Set(lancamentos.map((x) => x.funcionario_id)).size}</p>
         </div>
-        <div className="cartao p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-agua-900/55">Funcionários ativos</p>
-          <p className="num mt-1 text-2xl font-bold text-agua-900">{ativos.length}</p>
+        <div className="cartao p-5">
+          <p className="text-sm font-medium text-agua-900/55">Funcionários ativos</p>
+          <p className="num mt-1 text-2xl font-semibold tracking-tight text-agua-900">{ativos.length}</p>
         </div>
       </div>
 

@@ -1,27 +1,31 @@
 @import "tailwindcss";
 
+/*
+ * Visual: branco, azul nos detalhes, preto em pontos de destaque. Sem bege.
+ * Os nomes dos tokens vêm da primeira versão:
+ *   areia = cinzas neutros · agua = azul (800/900 = preto do texto) · coral = negativo · verde = positivo · sol = atenção
+ */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Bliss: água (azul-piscina), areia e sol */
-  --color-agua-50: #ecfbfd;
-  --color-agua-100: #cff4f9;
-  --color-agua-200: #a2e8f2;
-  --color-agua-400: #2fc3dc;
-  --color-agua-500: #12a6c2;
-  --color-agua-600: #0d84a1;
-  --color-agua-700: #116a82;
-  --color-agua-800: #15566a;
-  --color-agua-900: #0b3341;
-  --color-areia-50: #fbf8f3;
-  --color-areia-100: #f4eee3;
-  --color-areia-200: #e8dcc6;
-  --color-sol-400: #fbbf47;
-  --color-sol-500: #f59e0b;
-  --color-coral-500: #ef5b4c;
-  --color-coral-600: #d6402f;
-  --color-verde-500: #16a37a;
-  --color-verde-600: #0f8762;
+  --color-areia-50: #fafafa;
+  --color-areia-100: #f5f5f7;
+  --color-areia-200: #e5e5ea;
+  --color-agua-50: #f2f7ff;
+  --color-agua-100: #e3eeff;
+  --color-agua-200: #c7dcff;
+  --color-agua-400: #5b9dff;
+  --color-agua-500: #1d7afc;
+  --color-agua-600: #0a66e0;
+  --color-agua-700: #0853b8;
+  --color-agua-800: #2c2c2e;
+  --color-agua-900: #1d1d1f;
+  --color-sol-400: #e0a43a;
+  --color-sol-500: #a8731a;
+  --color-coral-500: #e5484d;
+  --color-coral-600: #cf3237;
+  --color-verde-500: #2f9e5b;
+  --color-verde-600: #1f8048;
 }
 
 html {
@@ -29,51 +33,57 @@ html {
 }
 
 body {
-  background: var(--color-areia-50);
-  color: #12303b;
+  background: #ffffff;
+  color: var(--color-agua-900);
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.006em;
 }
 
-/* números alinhados em tabelas e cartões */
 .num {
   font-variant-numeric: tabular-nums;
 }
 
-/* foco visível para teclado */
 :focus-visible {
   outline: 2px solid var(--color-agua-500);
   outline-offset: 2px;
 }
 
+summary::-webkit-details-marker {
+  display: none;
+}
+
 @layer components {
   .cartao {
-    @apply rounded-2xl border border-areia-200 bg-white shadow-[0_1px_2px_rgba(11,51,65,0.04)];
+    @apply rounded-3xl bg-areia-100;
   }
   .rotulo {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-agua-900/60;
+    @apply mb-1.5 block text-xs font-medium text-agua-900/55;
   }
   .campo {
-    @apply w-full rounded-xl border border-areia-200 bg-white px-3 py-2 text-sm text-agua-900 shadow-inner outline-none transition placeholder:text-agua-900/30 focus:border-agua-400 focus:ring-2 focus:ring-agua-100;
+    @apply w-full rounded-xl border border-areia-200 bg-white px-3.5 py-2.5 text-[15px] text-agua-900 outline-none transition placeholder:text-agua-900/30 focus:border-agua-500 focus:ring-4 focus:ring-agua-100;
   }
   .botao {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-agua-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-agua-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-agua-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-agua-700 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .botao-sec {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-areia-200 bg-white px-3 py-2 text-sm font-medium text-agua-800 transition hover:bg-areia-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-areia-200 bg-white px-4 py-2 text-sm font-medium text-agua-900 transition hover:bg-areia-100;
   }
   .botao-perigo {
-    @apply inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-coral-600 transition hover:bg-coral-500/10;
+    @apply inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-coral-600 transition hover:bg-coral-500/10;
   }
   .tabela {
     @apply w-full text-left text-sm;
   }
   .tabela th {
-    @apply border-b border-areia-200 bg-areia-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-agua-900/55;
+    @apply border-b border-areia-200 px-4 py-3 text-xs font-medium text-agua-900/50;
   }
   .tabela td {
-    @apply border-b border-areia-100 px-3 py-2 align-middle;
+    @apply border-b border-areia-200/70 px-4 py-3 align-middle;
   }
-  .tabela tr:hover td {
-    @apply bg-agua-50/50;
+  .tabela tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .tabela tbody tr:hover td {
+    @apply bg-white/70;
   }
 }

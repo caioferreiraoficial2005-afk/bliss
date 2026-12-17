@@ -1,30 +1,32 @@
 "use client";
 
-import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const COR = { agua: "#12a6c2", aguaEscura: "#116a82", sol: "#fbbf47", coral: "#ef5b4c", verde: "#16a37a", areia: "#e8dcc6" };
+const AZUL = "#0a66e0";
+const AZUL_CLARO = "#a9cbff";
+const CINZA = "#d2d2d7";
+const PRETO = "#1d1d1f";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const k = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil` : String(v));
 
 const tooltip = {
-  contentStyle: { borderRadius: 12, border: "1px solid #e8dcc6", fontSize: 12 },
+  contentStyle: { borderRadius: 14, border: "none", boxShadow: "0 8px 30px rgba(0,0,0,0.12)", fontSize: 12, padding: "8px 12px" },
+  cursor: { fill: "rgba(0,0,0,0.04)" },
   formatter: (v: unknown) => brl(Number(v)),
 };
+const eixo = { tickLine: false, axisLine: false, fontSize: 11, stroke: "#8e8e93" } as const;
 
-export function GraficoMensal({ dados }: { dados: { mes: string; faturamento: number; despesas: number; lucro: number }[] }) {
+export function GraficoMensal({ dados, comLucro }: { dados: { mes: string; faturamento: number; despesas: number; lucro: number }[]; comLucro: boolean }) {
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <ComposedChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="#f4eee3" vertical={false} />
-        <XAxis dataKey="mes" tickLine={false} axisLine={false} fontSize={12} />
-        <YAxis tickFormatter={k} tickLine={false} axisLine={false} fontSize={11} width={52} />
+    <ResponsiveContainer width="100%" height={230}>
+      <ComposedChart data={dados} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={4}>
+        <CartesianGrid stroke="#e5e5ea" vertical={false} />
+        <XAxis dataKey="mes" {...eixo} fontSize={12} />
+        <YAxis tickFormatter={k} {...eixo} width={50} />
         <Tooltip {...tooltip} />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="faturamento" name="Faturamento" fill={COR.agua} radius={[6, 6, 0, 0]} />
-        <Bar dataKey="despesas" name="Despesas" fill={COR.areia} radius={[6, 6, 0, 0]} />
-        <Line dataKey="lucro" name="Lucro" stroke={COR.aguaEscura} strokeWidth={3} dot={{ r: 4 }} />
+        <Bar dataKey="faturamento" name="Faturamento" fill={AZUL} radius={[6, 6, 6, 6]} maxBarSize={34} />
+        <Bar dataKey="despesas" name="Despesas" fill={CINZA} radius={[6, 6, 6, 6]} maxBarSize={34} />
+        {comLucro && <Line dataKey="lucro" name="Lucro" stroke={PRETO} strokeWidth={2.5} dot={{ r: 3.5, fill: "#fff", strokeWidth: 2.5 }} />}
       </ComposedChart>
     </ResponsiveContainer>
   );
@@ -33,16 +35,14 @@ export function GraficoMensal({ dados }: { dados: { mes: string; faturamento: nu
 export function GraficoSemana({ dados }: { dados: { dia: string; media: number; dias: number }[] }) {
   const max = Math.max(...dados.map((d) => d.media), 1);
   return (
-    <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="#f4eee3" vertical={false} />
-        <XAxis dataKey="dia" tickLine={false} axisLine={false} fontSize={12} />
-        <YAxis tickFormatter={k} tickLine={false} axisLine={false} fontSize={11} width={52} />
+    <ResponsiveContainer width="100%" height={230}>
+      <BarChart data={dados} margin={{ top: 14, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke="#e5e5ea" vertical={false} />
+        <XAxis dataKey="dia" {...eixo} fontSize={12} />
+        <YAxis tickFormatter={k} {...eixo} width={50} />
         <Tooltip {...tooltip} labelFormatter={(l, p) => `${l} · ${p?.[0]?.payload?.dias ?? 0} dia(s) aberto(s)`} />
-        <Bar dataKey="media" name="Média por dia" radius={[6, 6, 0, 0]}>
-          {dados.map((d) => (
-            <Cell key={d.dia} fill={d.media >= max * 0.6 ? COR.agua : d.media >= max * 0.2 ? COR.sol : COR.coral} />
-          ))}
+        <Bar dataKey="media" name="Média por dia" radius={[6, 6, 6, 6]} maxBarSize={38}>
+          {dados.map((d) => <Cell key={d.dia} fill={d.media >= max * 0.5 ? AZUL : CINZA} />)}
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -51,15 +51,12 @@ export function GraficoSemana({ dados }: { dados: { dia: string; media: number; 
 
 export function GraficoDiario({ dados }: { dados: { dia: string; dayUse: number; cozinhaBar: number }[] }) {
   return (
-    <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="#f4eee3" vertical={false} />
-        <XAxis dataKey="dia" tickLine={false} axisLine={false} fontSize={11} />
-        <YAxis tickFormatter={k} tickLine={false} axisLine={false} fontSize={11} width={52} />
+    <ResponsiveContainer width="100%" height={150}>
+      <BarChart data={dados} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+        <XAxis dataKey="dia" {...eixo} interval="preserveStartEnd" />
         <Tooltip {...tooltip} />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="dayUse" name="Day use" stackId="a" fill={COR.agua} />
-        <Bar dataKey="cozinhaBar" name="Cozinha/bar" stackId="a" fill={COR.sol} radius={[6, 6, 0, 0]} />
+        <Bar dataKey="dayUse" name="Day use" stackId="a" fill={AZUL} maxBarSize={22} />
+        <Bar dataKey="cozinhaBar" name="Cozinha/bar" stackId="a" fill={AZUL_CLARO} radius={[5, 5, 0, 0]} maxBarSize={22} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -31,8 +31,8 @@ export default async function Usuarios() {
 
       <div className="mb-6"><Interruptor2FA ligado={s.exige2FA} acao={definir2FA} /></div>
 
-      <section className="cartao mb-6 border-agua-200 p-5">
-        <h2 className="font-semibold text-agua-900">➕ Novo usuário</h2>
+      <section className="cartao mb-6 p-5">
+        <h2 className="font-semibold text-agua-900">Novo usuário</h2>
         <p className="mb-3 text-xs text-agua-900/55">
           O sistema gera uma senha provisória. Passe para a pessoa — no primeiro acesso ela é obrigada a criar a própria senha.
         </p>
@@ -41,7 +41,7 @@ export default async function Usuarios() {
 
       <div className="space-y-3">
         {perfis.map((u) => (
-          <div key={u.id} className={`cartao p-4 ${u.ativo ? "" : "border-sol-400/60 bg-sol-400/5"}`}>
+          <div key={u.id} className={`cartao p-5 ${u.ativo ? "" : "opacity-60"}`}>
             <Formulario acao={salvarUsuario} limparAoSalvar={false}>
               <input type="hidden" name="id" value={u.id} />
               <div className="grid items-end gap-3 md:grid-cols-[1.2fr_1.2fr_1fr_auto]">
@@ -81,7 +81,7 @@ export default async function Usuarios() {
 
       <div className="mt-8 grid gap-3 md:grid-cols-2">
         {(Object.keys(O_QUE_FAZ) as Papel[]).map((p) => (
-          <div key={p} className="rounded-xl border border-areia-200 bg-white/60 p-3 text-xs">
+          <div key={p} className="rounded-2xl border border-areia-200 p-4 text-xs">
             <p className="font-semibold text-agua-900">{NOME_PAPEL[p]}</p>
             <p className="text-agua-900/65">{O_QUE_FAZ[p]}</p>
           </div>

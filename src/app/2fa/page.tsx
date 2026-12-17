@@ -15,10 +15,10 @@ export default async function Pagina2FA({ searchParams }: { searchParams: Promis
   if (!s.precisa2FA && !s.temFator) redirect(destino); // 2FA desligado (ou papel que não precisa)
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-agua-100 to-areia-50 px-4">
-      <div className="cartao w-full max-w-md p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-agua-600">Verificação em duas etapas</p>
-        <h1 className="mt-1 text-xl font-bold text-agua-900">Olá, {s.nome.split(" ")[0]}</h1>
+    <main className="flex min-h-dvh items-center justify-center bg-areia-100 px-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-[0_12px_40px_rgba(0,0,0,0.08)]">
+        <p className="text-sm font-medium text-agua-600">Verificação em duas etapas</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-agua-900">Olá, {s.nome.split(" ")[0]}</h1>
         {s.temFator ? (
           <>
             <p className="mt-2 text-sm text-agua-900/70">

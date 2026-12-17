@@ -17,9 +17,9 @@ export function FormLogin({ voltar }: { voltar?: string }) {
         <input id="senha" name="senha" type="password" autoComplete="current-password" required className="campo" />
       </div>
       {estado && !estado.ok && (
-        <p role="alert" className="rounded-xl bg-coral-500/10 px-3 py-2 text-sm text-coral-600">{estado.mensagem}</p>
+        <p role="alert" className="rounded-2xl bg-coral-500/10 px-4 py-3 text-sm text-coral-600">{estado.mensagem}</p>
       )}
-      <button className="botao w-full" disabled={pendente}>{pendente ? "Entrando…" : "Entrar"}</button>
+      <button className="botao w-full !py-3 !text-[15px]" disabled={pendente}>{pendente ? "Entrando…" : "Entrar"}</button>
     </form>
   );
 }

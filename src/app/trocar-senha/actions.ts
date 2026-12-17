@@ -40,7 +40,7 @@ async function gravar(form: FormData, exigirAtual: boolean): Promise<Resultado> 
 /** 1º acesso / senha redefinida pelo admin. */
 export async function trocarProvisoria(_: Resultado, form: FormData): Promise<Resultado> {
   const r = await gravar(form, false);
-  if (r?.ok) redirect("/conta?senha-trocada=1");
+  if (r?.ok) redirect("/");
   return r;
 }
 

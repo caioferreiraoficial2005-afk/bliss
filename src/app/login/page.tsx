@@ -4,6 +4,9 @@ import { FormLogin } from "./form-login";
 
 export const metadata = { title: "Entrar" };
 
+// Imagens em /public. Ligue cada uma quando o arquivo existir.
+const IMAGENS = { fundo: false, fundoCelular: false, logo: false };
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -12,6 +15,7 @@ export default async function LoginPage({
   const p = await searchParams;
   // Já logado com sessão válida de verdade (checada no servidor) → vai para o sistema.
   if (!p.bloqueado && !p.expirou && (await lerSessao())) redirect("/");
+
   const aviso = p.expirou
     ? "Sua sessão expirou depois de 2 horas sem uso. Entre de novo."
     : p.bloqueado
@@ -20,34 +24,35 @@ export default async function LoginPage({
         ? "Você saiu de todos os aparelhos."
         : null;
 
+  const { fundo, fundoCelular } = IMAGENS;
+  const logo = IMAGENS.logo ? "/logo-bliss.png" : "/icone.svg";
+
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-gradient-to-b from-agua-100 via-agua-50 to-areia-50 px-4">
-      <Ondas />
-      <div className="relative w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <img src="/icone.svg" alt="" className="mx-auto mb-3 h-14 w-14" />
-          <h1 className="text-3xl font-bold tracking-tight text-agua-900">Bliss</h1>
-          <p className="text-sm text-agua-900/60">Gestão do parque</p>
-        </div>
-        <div className="cartao p-6">
-          {aviso && (
-            <p className="mb-4 rounded-xl bg-sol-400/15 px-3 py-2 text-sm text-agua-900">{aviso}</p>
-          )}
-          <FormLogin voltar={p.voltar} />
-        </div>
-        <p className="mt-6 text-center text-xs text-agua-900/45">
-          Acesso restrito. Toda ação fica registrada.
+    <main className="relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(420px,36%)]">
+      {/* Foto: ocupa o lado esquerdo no computador e o fundo inteiro no celular */}
+      <div className="absolute inset-0 overflow-hidden bg-agua-900 lg:relative lg:m-3 lg:rounded-[28px]">
+        {fundo && (
+          <picture>
+            {fundoCelular && <source media="(max-width: 1023px)" srcSet="/login-fundo-celular.jpg" />}
+            <img src="/login-fundo.jpg" alt="" className="h-full w-full object-cover" />
+          </picture>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent lg:from-black/45" />
+        <p className="absolute bottom-8 left-8 hidden text-2xl font-semibold tracking-tight text-white lg:block">
+          Bliss Aqua Clube
+          <span className="block text-sm font-normal text-white/70">Gestão do parque</span>
         </p>
       </div>
-    </main>
-  );
-}
 
-function Ondas() {
-  return (
-    <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-48 w-full text-agua-200/60" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden>
-      <path fill="currentColor" d="M0 80c120-40 240-40 360 0s240 40 360 0 240-40 360 0 240 40 360 0v120H0z" />
-      <path fill="currentColor" opacity=".6" d="M0 120c120-40 240-40 360 0s240 40 360 0 240-40 360 0 240 40 360 0v80H0z" />
-    </svg>
+      <div className="relative flex items-end justify-center p-3 lg:items-center lg:p-10">
+        <div className="w-full max-w-sm rounded-[28px] bg-white/85 p-7 shadow-[0_20px_60px_rgba(0,0,0,0.18)] backdrop-blur-2xl lg:bg-white lg:p-0 lg:shadow-none lg:backdrop-blur-none">
+          <img src={logo} alt="Bliss" className="mb-6 h-14 w-auto" />
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-agua-900">Entrar</h1>
+          <p className="mb-6 mt-1 text-sm text-agua-900/50">Acesso restrito à equipe do Bliss.</p>
+          {aviso && <p className="mb-4 rounded-2xl bg-agua-50 px-4 py-3 text-sm text-agua-900">{aviso}</p>}
+          <FormLogin voltar={p.voltar} />
+        </div>
+      </div>
+    </main>
   );
 }
