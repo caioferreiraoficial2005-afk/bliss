@@ -5,10 +5,11 @@ export const metadata: Metadata = {
   title: { default: "Bliss · Gestão", template: "%s · Bliss" },
   description: "Sistema interno de gestão do Bliss",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "Bliss", statusBarStyle: "default" },
   icons: { icon: "/logo-simbolo.png", apple: "/logo-simbolo.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#0d84a1" };
+export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

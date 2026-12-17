@@ -30,6 +30,24 @@
 
 html {
   color-scheme: light;
+  background: #ffffff;
+}
+
+/* Celular: tela firme como aplicativo — nada escapa para os lados nem "puxa" além da borda */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main,
+main section,
+main aside,
+main div {
+  min-width: 0;
 }
 
 body {
@@ -60,7 +78,7 @@ summary::-webkit-details-marker {
     @apply mb-1.5 block text-xs font-medium text-agua-900/55;
   }
   .campo {
-    @apply w-full rounded-xl border border-areia-200 bg-white px-3.5 py-2.5 text-[15px] text-agua-900 outline-none transition placeholder:text-agua-900/30 focus:border-agua-500 focus:ring-4 focus:ring-agua-100;
+    @apply w-full rounded-xl border border-areia-200 bg-white px-3.5 py-2.5 text-base text-agua-900 sm:text-[15px] outline-none transition placeholder:text-agua-900/30 focus:border-agua-500 focus:ring-4 focus:ring-agua-100;
   }
   .botao {
     @apply inline-flex items-center justify-center gap-2 rounded-full bg-agua-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-agua-700 disabled:cursor-not-allowed disabled:opacity-50;

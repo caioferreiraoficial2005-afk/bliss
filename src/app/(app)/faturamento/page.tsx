@@ -85,7 +85,36 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
       )}
 
       <section className="cartao mb-6 overflow-x-auto">
-        <table className="tabela num">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {listaDias.map((d) => {
+            const liquido = Number(d.day_use) + Number(d.cozinha_bar) - Number(d.taxa_servico);
+            return (
+              <li key={d.id} className="px-5 py-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-medium">{dataBR(d.data).slice(0, 5)} <span className="font-normal text-agua-900/45">{DIAS_SEMANA[diaSemana(d.data)]}</span></p>
+                  <p className="num text-base font-semibold">{brl(liquido)}</p>
+                </div>
+                <p className="num mt-1 text-xs text-agua-900/55">
+                  Day use {brl(d.day_use)} · Bar {brl(d.cozinha_bar)}{Number(d.taxa_servico) > 0 ? ` · Taxa ${brl(d.taxa_servico)}` : ""}
+                </p>
+                {d.observacao && <p className="mt-1 text-xs text-sol-500">{d.observacao}</p>}
+                {(podeLancar || podeRemover) && (
+                  <div className="mt-3 flex items-center gap-2">
+                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${per.query}&editar=${d.id}`}>Editar</Link>}
+                    {podeRemover && <BotaoRemover acao={removerDia} id={d.id} />}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+          {listaDias.length > 0 && (
+            <li className="flex items-baseline justify-between px-5 py-4 font-semibold">
+              <span>{listaDias.length} dias</span>
+              <span className="num">{brl(tot.du + tot.cb - tot.tx)}</span>
+            </li>
+          )}
+        </ul>
+        <table className="tabela num hidden md:table">
           <thead>
             <tr>
               <th>Data</th><th>Dia</th><th className="text-right">Day use</th><th className="text-right">Cozinha/bar</th>
@@ -164,7 +193,24 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             <h2 className="font-semibold text-agua-900">Outras receitas</h2>
             <span className="num text-sm font-semibold text-agua-700">{brl(totRec)}</span>
           </div>
-          <table className="tabela num mt-2">
+          <ul className="mt-2 divide-y divide-black/5 md:hidden">
+            {listaRec.map((r) => (
+              <li key={r.id} className="px-5 py-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-medium">{TIPOS_RECEITA[r.tipo]} <span className="font-normal text-agua-900/45">{dataBR(r.data).slice(0, 5)}</span></p>
+                  <p className="num font-semibold">{brl(r.valor)}</p>
+                </div>
+                {r.descricao && <p className="mt-1 text-xs text-agua-900/55">{r.descricao}</p>}
+                {(podeLancar || podeRemover) && (
+                  <div className="mt-3 flex items-center gap-2">
+                    {podeLancar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/faturamento?${per.query}&editarReceita=${r.id}`}>Editar</Link>}
+                    {podeRemover && <BotaoRemover acao={removerReceita} id={r.id} />}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <table className="tabela num mt-2 hidden md:table">
             <tbody>
               {listaRec.map((r) => (
                 <tr key={r.id}>

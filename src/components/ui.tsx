@@ -10,7 +10,7 @@ export function Titulo({ titulo, sub, children }: { titulo: string; sub?: string
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-agua-900">{titulo}</h1>
         {sub && <p className="mt-0.5 text-sm text-agua-900/50">{sub}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>}
     </div>
   );
 }
@@ -18,7 +18,7 @@ export function Titulo({ titulo, sub, children }: { titulo: string; sub?: string
 function Setas({ mes, caminho, rotulo }: { mes: string; caminho: string; rotulo: string }) {
   const seta = "grid h-9 w-9 place-items-center rounded-full text-agua-900/70 transition hover:bg-white hover:text-agua-900";
   return (
-    <div className="flex items-center rounded-full bg-areia-100 p-1 text-sm">
+    <div className="flex w-full items-center justify-between rounded-full bg-areia-100 p-1 text-sm sm:w-auto">
       <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, -1)}`} aria-label="Mês anterior"><Icone nome="esq" className="h-5 w-5" /></Link>
       <span className="min-w-40 px-1 text-center font-medium text-agua-900">{rotulo}</span>
       <Link className={seta} href={`${caminho}?mes=${somarMeses(mes, 1)}`} aria-label="Próximo mês"><Icone nome="dir" className="h-5 w-5" /></Link>
@@ -41,7 +41,7 @@ export function SeletorPeriodo({ per, caminho }: { per: Periodo; caminho: string
         <summary className={`botao-sec cursor-pointer list-none ${per.modo === "intervalo" ? "!border-agua-500 !text-agua-600" : ""}`}>
           <Icone nome="calendario" className="h-[18px] w-[18px]" /> Datas
         </summary>
-        <form method="get" action={caminho} className="absolute left-0 z-20 mt-2 w-64 space-y-3 rounded-2xl bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-black/5 sm:left-auto sm:right-0">
+        <form method="get" action={caminho} className="absolute left-0 z-20 mt-2 w-[min(16rem,calc(100vw-2rem))] space-y-3 rounded-2xl bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-black/5 sm:left-auto sm:right-0">
           <div>
             <label className="rotulo" htmlFor="per-de">De</label>
             <input id="per-de" type="date" name="de" required defaultValue={per.de} className="campo" />

@@ -101,7 +101,31 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
           )}
 
           <div className="cartao overflow-x-auto">
-            <table className="tabela num">
+            <ul className="divide-y divide-black/5 md:hidden">
+              {lancamentos.map((x) => (
+                <li key={x.id} className="px-5 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{nome.get(x.funcionario_id)}</p>
+                      {x.descricao && <p className="truncate text-xs text-agua-900/55">{x.descricao}</p>}
+                    </div>
+                    <p className="num shrink-0 font-semibold">{brl(Number(x.salario) + Number(x.hora_extra) + Number(x.outros))}</p>
+                  </div>
+                  {(Number(x.hora_extra) > 0 || Number(x.outros) > 0) && (
+                    <p className="num mt-1 text-xs text-agua-900/55">
+                      Salário {brl(x.salario)}{Number(x.hora_extra) > 0 ? ` · Hora extra ${brl(x.hora_extra)}` : ""}{Number(x.outros) > 0 ? ` · Outros ${brl(x.outros)}` : ""}
+                    </p>
+                  )}
+                  {admin && (
+                    <div className="mt-3 flex items-center gap-2">
+                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&editar=${x.id}`}>Editar</Link>
+                      <BotaoRemover acao={removerLancamento} id={x.id} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <table className="tabela num hidden md:table">
               <thead><tr><th>Funcionário</th><th>Descrição</th><th className="text-right">Salário</th><th className="text-right">H. extra</th><th className="text-right">Outros</th><th /></tr></thead>
               <tbody>
                 {lancamentos.map((x) => (
@@ -160,20 +184,20 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
           )}
           <div className="cartao overflow-x-auto">
             <h2 className="px-4 pt-4 font-semibold text-agua-900">Equipe</h2>
-            <table className="tabela num mt-2">
-              <tbody>
-                {funcionarios.map((x) => (
-                  <tr key={x.id} className={x.ativo ? "" : "opacity-50"}>
-                    <td>
-                      <p className="font-medium">{x.nome}</p>
-                      <p className="text-xs text-agua-900/55">{[x.setor, x.funcao].filter(Boolean).join(" · ")}</p>
-                    </td>
-                    <td className="text-right">{x.salario_base ? brl(x.salario_base) : "—"}</td>
-                    <td className="text-right">{admin && <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&funcionario=${x.id}`}>Editar</Link>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="mt-2 divide-y divide-black/5">
+              {funcionarios.map((x) => (
+                <li key={x.id} className={`flex items-center justify-between gap-3 px-5 py-3.5 ${x.ativo ? "" : "opacity-50"}`}>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{x.nome}</p>
+                    <p className="truncate text-xs text-agua-900/55">{[x.setor, x.funcao].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="num text-sm">{x.salario_base ? brl(x.salario_base) : "—"}</span>
+                    {admin && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&funcionario=${x.id}`}>Editar</Link>}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
           <Aviso>Funcionário que saiu: desmarque &quot;Ativo&quot;. O histórico de folha dele continua guardado.</Aviso>
         </section>

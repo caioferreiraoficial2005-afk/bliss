@@ -159,7 +159,29 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
             ))}
             {semNota > 0 && <span className="ml-auto text-xs text-sol-500">{semNota} despesa(s) acima de R$ 500 sem nota</span>}
           </div>
-          <table className="tabela num mt-3">
+          <ul className="mt-3 divide-y divide-black/5 md:hidden">
+            {lista.map((d) => (
+              <li key={d.id} className="px-5 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{d.fornecedor ?? d.descricao ?? d.categoria}</p>
+                    <p className="truncate text-xs text-agua-900/55">
+                      {d.categoria}{d.data ? ` · ${dataBR(d.data).slice(0, 5)}` : ""}{d.fornecedor && d.descricao ? ` · ${d.descricao}` : ""}
+                    </p>
+                  </div>
+                  <p className="num shrink-0 font-semibold">{brl(d.valor)}</p>
+                </div>
+                {(podeEditar || d.anexo_path) && (
+                  <div className="mt-3 flex items-center gap-2">
+                    {d.anexo_path && <a className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/despesas/nota/${d.id}`} target="_blank" rel="noopener noreferrer">Ver nota</a>}
+                    {podeEditar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={url({ editar: String(d.id) })}>Editar</Link>}
+                    {podeEditar && <BotaoRemover acao={removerDespesa} id={d.id} />}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <table className="tabela num mt-3 hidden md:table">
             <thead>
               <tr><th>Data</th><th>Categoria</th><th>Fornecedor / descrição</th><th className="text-right">Valor</th><th>Nota</th><th /></tr>
             </thead>
