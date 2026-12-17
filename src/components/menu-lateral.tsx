@@ -23,7 +23,7 @@ export function Menu({ itens, nome, papel }: { itens: ItemMenu[]; nome: string; 
     <>
       {/* Computador: barra preta lateral, só ícones grandes + nome curto */}
       <aside className="fixed bottom-3 left-3 top-3 z-30 hidden w-[92px] flex-col items-center rounded-[28px] bg-agua-900 py-5 lg:flex">
-        <img src="/icone.svg" alt="Bliss" className="h-11 w-11 rounded-2xl ring-1 ring-white/15" />
+        <img src="/logo-simbolo.png" alt="Bliss" className="h-14 w-14 rounded-2xl" />
         <nav className="mt-7 flex flex-1 flex-col items-center gap-1.5">
           {itens.map((i) => (
             <Link

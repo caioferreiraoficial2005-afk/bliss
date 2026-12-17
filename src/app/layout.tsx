@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: { default: "Bliss · Gestão", template: "%s · Bliss" },
   description: "Sistema interno de gestão do Bliss",
   robots: { index: false, follow: false },
-  icons: { icon: "/icone.svg" },
+  icons: { icon: "/logo-simbolo.png", apple: "/logo-simbolo.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0d84a1" };

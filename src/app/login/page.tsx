@@ -5,7 +5,7 @@ import { FormLogin } from "./form-login";
 export const metadata = { title: "Entrar" };
 
 // Imagens em /public. Ligue cada uma quando o arquivo existir.
-const IMAGENS = { fundo: true, fundoCelular: true, logo: false };
+const IMAGENS = { fundo: true, fundoCelular: true, logo: true };
 
 export default async function LoginPage({
   searchParams,
@@ -46,7 +46,7 @@ export default async function LoginPage({
 
       <div className="relative flex items-end justify-center p-3 lg:items-center lg:p-10">
         <div className="w-full max-w-sm rounded-[28px] bg-white/85 p-7 shadow-[0_20px_60px_rgba(0,0,0,0.18)] backdrop-blur-2xl lg:bg-white lg:p-0 lg:shadow-none lg:backdrop-blur-none">
-          <img src={logo} alt="Bliss" className="mb-6 h-14 w-auto" />
+          <img src={logo} alt="Bliss" className="mb-6 h-28 w-auto" />
           <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-agua-900">Entrar</h1>
           <p className="mb-6 mt-1 text-sm text-agua-900/50">Acesso restrito à equipe do Bliss.</p>
           {aviso && <p className="mb-4 rounded-2xl bg-agua-50 px-4 py-3 text-sm text-agua-900">{aviso}</p>}
