@@ -80,7 +80,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             </div>
             <p className="mt-2 text-xs text-agua-900/50">Cozinha/bar com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
           </Formulario>
-          {editarDia && <Link href={`/faturamento?${per.query}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+          {editarDia && (podeRemover ? (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${per.query}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerDia} id={editarDia.id} rotulo="Excluir este dia" /></div>) : <Link href={`/faturamento?${per.query}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>)}
         </section>
       )}
 
@@ -186,6 +186,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 </div>
               </div>
             </Formulario>
+            {editarRec && podeRemover && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${per.query}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerReceita} id={editarRec.id} rotulo="Excluir esta receita" /></div>)}
           </div>
         )}
         <div className="cartao overflow-x-auto">

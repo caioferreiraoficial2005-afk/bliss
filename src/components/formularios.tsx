@@ -49,12 +49,12 @@ export function Formulario({
 }
 
 /** Botão de remover com confirmação. A remoção é reversível (vai para o histórico). */
-export function BotaoRemover({ acao, id, rotulo = "Remover" }: { acao: (form: FormData) => Promise<void>; id: number | string; rotulo?: string }) {
+export function BotaoRemover({ acao, id, rotulo = "Excluir" }: { acao: (form: FormData) => Promise<void>; id: number | string; rotulo?: string }) {
   return (
     <form
       action={acao}
       onSubmit={(e) => {
-        if (!confirm("Remover este lançamento? Ele sai das contas, mas fica guardado no histórico e pode ser restaurado.")) e.preventDefault();
+        if (!confirm("Excluir este lançamento? Ele sai das contas, mas fica guardado no histórico e pode ser restaurado.")) e.preventDefault();
       }}
     >
       <input type="hidden" name="id" value={id} />

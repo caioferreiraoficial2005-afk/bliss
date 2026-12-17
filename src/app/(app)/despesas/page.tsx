@@ -75,7 +75,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
       )}
 
       {podeEditar && (
-        <section className="cartao mb-6 p-5">
+        <section id="form" className="cartao mb-6 scroll-mt-24 p-5">
           <h2 className="mb-3 font-semibold text-agua-900">{editar ? "Editar despesa" : "Lançar despesa"}</h2>
           <Formulario acao={salvarDespesa} limparAoSalvar={!editar} rotuloBotao={editar ? "Salvar alteração" : "Lançar despesa"}>
             {editar && <input type="hidden" name="id" value={editar.id} />}
@@ -137,7 +137,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
               </div>
             </details>
           </Formulario>
-          {editar && <Link href={url({})} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+          {editar && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={url({})} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerDespesa} id={editar.id} rotulo="Excluir esta despesa" /></div>)}
         </section>
       )}
 
@@ -174,7 +174,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 {(podeEditar || d.anexo_path) && (
                   <div className="mt-3 flex items-center gap-2">
                     {d.anexo_path && <a className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/despesas/nota/${d.id}`} target="_blank" rel="noopener noreferrer">Ver nota</a>}
-                    {podeEditar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={url({ editar: String(d.id) })}>Editar</Link>}
+                    {podeEditar && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`${url({ editar: String(d.id) })}#form`}>Editar</Link>}
                     {podeEditar && <BotaoRemover acao={removerDespesa} id={d.id} />}
                   </div>
                 )}
@@ -209,7 +209,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   <td className="whitespace-nowrap text-right">
                     {podeEditar && (
                       <div className="flex justify-end gap-1">
-                        <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={url({ editar: String(d.id) })}>Editar</Link>
+                        <Link className="botao-perigo !text-agua-600 hover:!bg-agua-50" href={`${url({ editar: String(d.id) })}#form`}>Editar</Link>
                         <BotaoRemover acao={removerDespesa} id={d.id} />
                       </div>
                     )}

@@ -96,7 +96,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   </div>
                 </div>
               </Formulario>
-              {editarLanc && <Link href={`/folha?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+              {editarLanc && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/folha?mes=${mes}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerLancamento} id={editarLanc.id} rotulo="Excluir este lançamento" /></div>)}
             </div>
           )}
 
