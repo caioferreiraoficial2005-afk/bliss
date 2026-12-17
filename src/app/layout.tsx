@@ -2,6 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bliss-gestao.vercel.app"),
+  openGraph: {
+    title: "Bliss · Gestão",
+    description: "Sistema interno de gestão do Bliss Aqua Clube",
+    siteName: "Bliss",
+    locale: "pt_BR",
+    type: "website",
+    images: [{ url: "/capa.jpg", width: 1200, height: 630, alt: "Bliss Aqua Clube" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/capa.jpg"] },
   title: { default: "Bliss · Gestão", template: "%s · Bliss" },
   description: "Sistema interno de gestão do Bliss",
   robots: { index: false, follow: false },
