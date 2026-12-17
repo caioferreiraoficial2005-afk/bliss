@@ -22,6 +22,7 @@ export type Sessao = {
   papel: Papel;
   nivel: "aal1" | "aal2";
   temFator: boolean;
+  trocarSenha: boolean;
 };
 
 /** Lê a sessão validando no servidor de autenticação (getUser), não só o cookie. */
@@ -31,7 +32,7 @@ export const lerSessao = cache(async (): Promise<Sessao | null> => {
   if (!u.user) return null;
 
   const [{ data: perfil }, { data: aal }] = await Promise.all([
-    supabase.from("perfis").select("nome, papel, ativo").eq("id", u.user.id).maybeSingle(),
+    supabase.from("perfis").select("nome, papel, ativo, trocar_senha").eq("id", u.user.id).maybeSingle(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
   if (!perfil || !perfil.ativo) return null;
@@ -43,6 +44,7 @@ export const lerSessao = cache(async (): Promise<Sessao | null> => {
     papel: perfil.papel as Papel,
     nivel: (aal?.currentLevel ?? "aal1") as "aal1" | "aal2",
     temFator: aal?.nextLevel === "aal2",
+    trocarSenha: Boolean(perfil.trocar_senha),
   };
 });
 
@@ -54,6 +56,7 @@ export async function exigir(...papeis: Papel[]): Promise<Sessao> {
   const s = await lerSessao();
   if (!s) redirect("/login?bloqueado=1");
   if (EXIGE_2FA.includes(s.papel) && s.nivel !== "aal2") redirect("/2fa");
+  if (s.trocarSenha) redirect("/trocar-senha"); // senha provisória: troca antes de qualquer coisa
   if (papeis.length && !papeis.includes(s.papel)) redirect("/?sem-permissao=1");
   return s;
 }

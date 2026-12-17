@@ -44,11 +44,18 @@ python3 scripts/importar_planilha.py caminho/ACOMPANHAMENTO_GERAL_BLISS.xlsx dad
 
 O script confere cada total com a planilha e lista tudo o que não bateu.
 
-## Adicionar um usuário
+## Usuários e senhas
 
-1. Supabase → Authentication → Users → **Add user** (e-mail + senha forte, "Auto confirm").
-2. No sistema, como admin: **Usuários** → escolher o papel → marcar **Ativo** → Salvar.
-3. No primeiro acesso, a pessoa cadastra o 2FA no celular (se o papel exigir).
+- **Criar:** como admin, em **Usuários → Novo usuário** (nome, e-mail, papel). O sistema gera uma **senha provisória**, mostrada uma única vez.
+- **Primeiro acesso:** a pessoa entra com a provisória, cadastra o 2FA (se o papel exigir) e é **obrigada a criar a própria senha** antes de ver qualquer tela.
+- **Esqueceu a senha:** o admin clica em **Redefinir senha** → nova provisória; a senha antiga para de funcionar e a pessoa sai de todos os aparelhos.
+- **Perdeu o celular do 2FA:** o admin clica em **Resetar 2FA**.
+- **Trocar a própria senha:** **Minha conta** (pede a senha atual).
+- **Tirar o acesso:** desmarcar **Ativo** — bloqueia na hora.
+- Se o **admin** esquecer a própria senha: trocar pelo painel do Supabase (Authentication → Users).
+
+Regras de senha (no app e no banco): 10+ caracteres, com letra e número, diferente da atual.
+As funções `admin_*` do banco conferem papel e 2FA internamente — o app não tem chave de administrador.
 
 ## Configurações recomendadas no painel do Supabase
 
@@ -56,3 +63,4 @@ O script confere cada total com a planilha e lista tudo o que não bateu.
 - Authentication → Passwords → senha mínima de 10 caracteres, exigir letras e números, ligar proteção contra senhas vazadas (se o plano permitir).
 - Authentication → Rate Limits → conferir os limites de tentativas de login.
 - Database → Backups → conferir os backups diários.
+- Authentication → Sessions/JWT → reduzir a validade do token para 15–30 min (sessão revogada morre mais rápido).

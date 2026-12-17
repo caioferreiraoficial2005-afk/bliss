@@ -41,3 +41,16 @@ export function erroAmigavel(err: { code?: string; message?: string } | null): s
   console.error("[banco]", err);
   return "Não foi possível salvar. Tente de novo.";
 }
+
+/** Regras de senha (iguais às do banco): 10+ caracteres, com letra e número. */
+export const senhaNova = z
+  .object({
+    nova: z
+      .string()
+      .min(10, "A senha precisa ter pelo menos 10 caracteres.")
+      .max(72, "Senha longa demais.")
+      .regex(/[A-Za-z]/, "A senha precisa ter pelo menos uma letra.")
+      .regex(/[0-9]/, "A senha precisa ter pelo menos um número."),
+    confirmacao: z.string(),
+  })
+  .refine((d) => d.nova === d.confirmacao, { message: "As duas senhas não são iguais." });

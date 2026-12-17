@@ -1,14 +1,15 @@
 import { exigir, NOME_PAPEL, type Papel } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { dataBR } from "@/lib/formato";
-import { Aviso, Titulo } from "@/components/ui";
+import { Titulo } from "@/components/ui";
 import { Formulario } from "@/components/formularios";
 import { salvarUsuario } from "./actions";
+import { AcoesUsuario, FormNovoUsuario } from "./componentes";
 
 export const metadata = { title: "Usuários" };
 
 const O_QUE_FAZ: Record<Papel, string> = {
-  admin: "Tudo: lança, edita, vê salários, libera usuários e vê o histórico. 2FA obrigatório.",
+  admin: "Tudo: lança, edita, vê salários, cria usuários e vê o histórico. 2FA obrigatório.",
   gerente: "Lança e edita faturamento e despesas. Não vê salários. 2FA obrigatório.",
   operador: "Caixa: lança o faturamento de hoje/ontem e corrige o próprio lançamento por 12h.",
   contador: "Só consulta (inclusive folha) e abre as notas fiscais. 2FA obrigatório.",
@@ -17,21 +18,24 @@ const O_QUE_FAZ: Record<Papel, string> = {
 export default async function Usuarios() {
   const s = await exigir("admin");
   const supabase = await criarCliente();
-  const { data } = await supabase.from("perfis").select("id, nome, email, papel, ativo, criado_em").order("ativo").order("criado_em");
-  const perfis = data ?? [];
+  const { data } = await supabase
+    .from("perfis")
+    .select("id, nome, email, papel, ativo, trocar_senha, criado_em")
+    .order("ativo", { ascending: false })
+    .order("criado_em");
+  const perfis = (data ?? []).filter((u) => !u.email?.endsWith("@bliss.test") || u.ativo); // esconde contas de teste bloqueadas
 
   return (
     <>
       <Titulo titulo="Usuários" sub="Quem pode entrar no sistema e o que cada um pode fazer" />
 
-      <div className="mb-6 grid gap-3 md:grid-cols-2">
-        {(Object.keys(O_QUE_FAZ) as Papel[]).map((p) => (
-          <div key={p} className="cartao p-4 text-sm">
-            <p className="font-semibold text-agua-900">{NOME_PAPEL[p]}</p>
-            <p className="text-agua-900/65">{O_QUE_FAZ[p]}</p>
-          </div>
-        ))}
-      </div>
+      <section className="cartao mb-6 border-agua-200 p-5">
+        <h2 className="font-semibold text-agua-900">➕ Novo usuário</h2>
+        <p className="mb-3 text-xs text-agua-900/55">
+          O sistema gera uma senha provisória. Passe para a pessoa — no primeiro acesso ela é obrigada a criar a própria senha.
+        </p>
+        <FormNovoUsuario />
+      </section>
 
       <div className="space-y-3">
         {perfis.map((u) => (
@@ -61,19 +65,25 @@ export default async function Usuarios() {
                 </label>
               </div>
             </Formulario>
-            <p className="mt-2 text-xs text-agua-900/45">
-              Criado em {dataBR(u.criado_em)}{u.id === s.id ? " · é você" : ""}{!u.ativo ? " · aguardando liberação" : ""}
-            </p>
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3 border-t border-areia-100 pt-3">
+              <p className="text-xs text-agua-900/45">
+                Criado em {dataBR(u.criado_em)}
+                {u.id === s.id ? " · é você" : ""}
+                {u.trocar_senha ? " · ainda com senha provisória" : ""}
+              </p>
+              {u.id !== s.id && <AcoesUsuario id={u.id} email={u.email ?? ""} />}
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="mt-6">
-        <Aviso>
-          <b>Para adicionar alguém:</b> crie o acesso no painel do Supabase (Authentication → Users → Add user, com e-mail e
-          senha forte). A conta aparece aqui <b>bloqueada</b>; escolha o papel, marque &quot;Ativo&quot; e salve. Para tirar o
-          acesso de alguém, desmarque &quot;Ativo&quot; — a pessoa perde o acesso na hora.
-        </Aviso>
+      <div className="mt-8 grid gap-3 md:grid-cols-2">
+        {(Object.keys(O_QUE_FAZ) as Papel[]).map((p) => (
+          <div key={p} className="rounded-xl border border-areia-200 bg-white/60 p-3 text-xs">
+            <p className="font-semibold text-agua-900">{NOME_PAPEL[p]}</p>
+            <p className="text-agua-900/65">{O_QUE_FAZ[p]}</p>
+          </div>
+        ))}
       </div>
     </>
   );

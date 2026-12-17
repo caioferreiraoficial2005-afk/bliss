@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { lerSessao } from "@/lib/auth";
 import { FormLogin } from "./form-login";
 
 export const metadata = { title: "Entrar" };
@@ -8,10 +10,12 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const p = await searchParams;
+  // Já logado com sessão válida de verdade (checada no servidor) → vai para o sistema.
+  if (!p.bloqueado && !p.expirou && (await lerSessao())) redirect("/");
   const aviso = p.expirou
     ? "Sua sessão expirou depois de 2 horas sem uso. Entre de novo."
     : p.bloqueado
-      ? "Sua conta está desativada ou aguardando liberação."
+      ? "Sua sessão foi encerrada. Entre de novo. (Se não conseguir, fale com o administrador.)"
       : p["saiu-de-todos"]
         ? "Você saiu de todos os aparelhos."
         : null;

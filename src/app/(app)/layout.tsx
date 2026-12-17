@@ -13,6 +13,7 @@ const MENU: ItemMenu[] = [
   { href: "/folha", rotulo: "Funcionários e folha", icone: "equipe", papeis: ["admin", "contador"] },
   { href: "/usuarios", rotulo: "Usuários", icone: "chave", papeis: ["admin"] },
   { href: "/auditoria", rotulo: "Histórico", icone: "historico", papeis: ["admin"] },
+  { href: "/conta", rotulo: "Minha conta", icone: "conta", papeis: ["admin", "gerente", "contador", "operador"] },
 ];
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {

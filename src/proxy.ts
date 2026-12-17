@@ -80,7 +80,8 @@ export async function proxy(request: NextRequest) {
     response.cookies.set(COOKIE_ATIVIDADE, String(Date.now()), {
       httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24,
     });
-    if (caminho === "/login") return redirecionar("/");
+    // Não mandamos /login → / aqui: o token pode estar "válido" mas a sessão revogada
+    // (senha redefinida, conta bloqueada). Quem decide é o servidor, com getUser().
   } else if (!publica) {
     const voltar = caminho !== "/" ? `?voltar=${encodeURIComponent(caminho)}` : "";
     return redirecionar("/login", voltar);
