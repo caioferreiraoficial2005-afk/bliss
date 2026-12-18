@@ -63,7 +63,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
         <section className="cartao mb-6 p-5">
           <h2 className="mb-1 font-semibold text-agua-900">{editarDia ? `Editar ${dataBR(editarDia.data)}` : "Lançar um dia"}</h2>
           {!editarDia && !jaLancouHoje && <p className="mb-3 text-xs text-sol-500">Hoje ainda não tem lançamento.</p>}
-          <Formulario acao={salvarDia} rotuloBotao={editarDia ? "Salvar alteração" : "Lançar dia"} limparAoSalvar={!editarDia}>
+          <Formulario acao={salvarDia} chave={editarDia ? JSON.stringify(editarDia) : "novo"} rotuloBotao={editarDia ? "Salvar alteração" : "Lançar dia"} limparAoSalvar={!editarDia}>
             {editarDia && <input type="hidden" name="id" value={editarDia.id} />}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div>
@@ -185,7 +185,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
         {podeLancar && (
           <div className="cartao p-5">
             <h2 className="mb-3 font-semibold text-agua-900">{editarRec ? "Editar receita" : "Outra receita"}</h2>
-            <Formulario acao={salvarReceita} limparAoSalvar={!editarRec}>
+            <Formulario acao={salvarReceita} chave={editarRec ? JSON.stringify(editarRec) : "nova"} limparAoSalvar={!editarRec}>
               {editarRec && <input type="hidden" name="id" value={editarRec.id} />}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>

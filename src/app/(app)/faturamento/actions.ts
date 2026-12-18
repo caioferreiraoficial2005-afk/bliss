@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CHAVES_RECEITA } from "@/lib/categorias";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
+import { paraDesfazer } from "@/lib/desfazer";
 import { dataISO, dinheiro, erroAmigavel, id, primeiroErro, textoOpcional, type Resultado } from "@/lib/validacao";
 
 const esquemaDia = z
@@ -35,16 +36,18 @@ export async function salvarDia(_: Resultado, form: FormData): Promise<Resultado
 
   revalidatePath("/faturamento");
   revalidatePath("/");
-  return { ok: true, mensagem: registro ? "Dia atualizado." : "Dia lançado." };
+  return { ok: true, mensagem: registro ? "Dia atualizado." : "Dia lançado.", desfazer: await paraDesfazer(supabase, "faturamento_diario", [gravado[0].id]) };
 }
 
 export async function removerDia(form: FormData) {
   await exigir("admin", "gerente");
   const registro = id.parse(form.get("id"));
   const supabase = await criarCliente();
-  await supabase.from("faturamento_diario").update({ excluido_em: new Date().toISOString() }).eq("id", registro);
+  const { data } = await supabase.from("faturamento_diario").update({ excluido_em: new Date().toISOString() }).eq("id", registro).is("excluido_em", null).select("id");
   revalidatePath("/faturamento");
   revalidatePath("/");
+  if (!data?.length) return { mensagem: "Não foi possível excluir." };
+  return { mensagem: "Lançamento excluído.", desfazer: await paraDesfazer(supabase, "faturamento_diario", [registro]) };
 }
 
 const esquemaReceita = z.object({
@@ -72,14 +75,16 @@ export async function salvarReceita(_: Resultado, form: FormData): Promise<Resul
 
   revalidatePath("/faturamento");
   revalidatePath("/");
-  return { ok: true, mensagem: "Receita salva." };
+  return { ok: true, mensagem: "Receita salva.", desfazer: await paraDesfazer(supabase, "outras_receitas", [gravado[0].id]) };
 }
 
 export async function removerReceita(form: FormData) {
   await exigir("admin", "gerente");
   const registro = id.parse(form.get("id"));
   const supabase = await criarCliente();
-  await supabase.from("outras_receitas").update({ excluido_em: new Date().toISOString() }).eq("id", registro);
+  const { data } = await supabase.from("outras_receitas").update({ excluido_em: new Date().toISOString() }).eq("id", registro).is("excluido_em", null).select("id");
   revalidatePath("/faturamento");
   revalidatePath("/");
+  if (!data?.length) return { mensagem: "Não foi possível excluir." };
+  return { mensagem: "Lançamento excluído.", desfazer: await paraDesfazer(supabase, "outras_receitas", [registro]) };
 }

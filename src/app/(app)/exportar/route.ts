@@ -42,9 +42,9 @@ export async function GET(req: Request) {
   const [{ data: dias }, { data: receitas }, { data: despesas }, { data: folha }, { data: funcs }] = await Promise.all([
     supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).gte("data", per.de).lte("data", per.ate).order("data"),
     supabase.from("outras_receitas").select("data, tipo, descricao, valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate).order("data"),
-    supabase.from("despesas").select("competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe").is("excluido_em", null).or(filtroDespesas(per)).order("competencia").order("categoria"),
+    supabase.from("despesas").select("competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe, vencimento, pago_em, codigo_barras").is("excluido_em", null).or(filtroDespesas(per)).order("competencia").order("categoria"),
     veFolha
-      ? supabase.from("folha").select("competencia, funcionario_id, descricao, salario, hora_extra, outros").is("excluido_em", null).gte("competencia", fm.de).lte("competencia", fm.ate).order("competencia")
+      ? supabase.from("folha").select("competencia, funcionario_id, descricao, salario, hora_extra, outros, pago_em").is("excluido_em", null).gte("competencia", fm.de).lte("competencia", fm.ate).order("competencia")
       : Promise.resolve({ data: [] as never[] }),
     veFolha ? supabase.from("funcionarios").select("id, nome") : Promise.resolve({ data: [] as never[] }),
   ]);
@@ -108,23 +108,23 @@ export async function GET(req: Request) {
     {
       sheet: "Despesas",
       stickyRowsCount: 1,
-      columns: [{ width: 10 }, { width: 12 }, { width: 10 }, { width: 28 }, { width: 34 }, { width: 38 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 48 }],
+      columns: [{ width: 10 }, { width: 12 }, { width: 10 }, { width: 28 }, { width: 34 }, { width: 38 }, { width: 18 }, { width: 14 }, { width: 11 }, { width: 12 }, { width: 12 }, { width: 14 }, { width: 48 }, { width: 50 }],
       data: [
-        cabecalho("Mês", "Data", "Tipo", "Categoria", "Fornecedor", "Descrição", "Setor", "Valor", "Nº da nota", "Chave da NF-e"),
-        ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(x.tipo === "fixa" ? "Fixa" : "Variável"), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.numero_nota), txt(x.chave_nfe)]),
-        [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas, true), null, null],
-        ...linhaFiltro(10),
+        cabecalho("Mês", "Data", "Tipo", "Categoria", "Fornecedor", "Descrição", "Setor", "Valor", "Situação", "Vencimento", "Pago em", "Nº da nota", "Chave da NF-e", "Código de barras"),
+        ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(x.tipo === "fixa" ? "Fixa" : "Variável"), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.pago_em ? "Paga" : "A pagar"), data(x.vencimento), data(x.pago_em), txt(x.numero_nota), txt(x.chave_nfe), txt(x.codigo_barras)]),
+        [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas, true), null, null, null, null, null, null],
+        ...linhaFiltro(14),
       ],
     },
     ...(veFolha
       ? [{
           sheet: "Folha",
           stickyRowsCount: 1,
-          columns: [{ width: 10 }, { width: 30 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }],
+          columns: [{ width: 10 }, { width: 30 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 11 }],
           data: [
-            cabecalho("Mês", "Funcionário", "Descrição", "Salário", "Hora extra", "Outros", "Total"),
-            ...F.map((x): Celula[] => [txt(mes(x.competencia)), txt(nomes.get(x.funcionario_id)), txt(x.descricao), dinheiro(x.salario), dinheiro(x.hora_extra), dinheiro(x.outros), dinheiro(n(x.salario) + n(x.hora_extra) + n(x.outros))]),
-            [{ value: "Total", fontWeight: "bold" as const }, null, null, null, null, null, dinheiro(totalFolha, true)] as Celula[],
+            cabecalho("Mês", "Funcionário", "Descrição", "Salário", "Hora extra", "Outros", "Total", "Situação"),
+            ...F.map((x): Celula[] => [txt(mes(x.competencia)), txt(nomes.get(x.funcionario_id)), txt(x.descricao), dinheiro(x.salario), dinheiro(x.hora_extra), dinheiro(x.outros), dinheiro(n(x.salario) + n(x.hora_extra) + n(x.outros)), txt(x.pago_em ? "Paga" : "A pagar")]),
+            [{ value: "Total", fontWeight: "bold" as const }, null, null, null, null, null, dinheiro(totalFolha, true), null] as Celula[],
           ],
         }]
       : []),

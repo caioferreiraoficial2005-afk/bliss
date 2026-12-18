@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
-import { brl, brlCurto, DIAS_SEMANA, diasAtrasISO, diaSemana, hojeISO, mesAtualISO, mesCurto, porcento, somarMeses } from "@/lib/formato";
+import { brl, brlCurto, DIAS_SEMANA, diasAte, diasAtrasISO, diaSemana, hojeISO, mesAtualISO, mesCurto, porcento, somarMeses } from "@/lib/formato";
 import { filtroDespesas, mesesDaFolha, periodoDaUrl } from "@/lib/periodo";
 import { BotaoExportar, SeletorPeriodo, Titulo } from "@/components/ui";
 import { GraficoDiario, GraficoMensal, GraficoSemana } from "@/components/graficos";
@@ -24,12 +24,13 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const supabase = await criarCliente();
   const inicioSemana = diasAtrasISO(120);
   const folhaMeses = mesesDaFolha(per);
-  const [{ data: r }, { data: d }, { data: rec }, { data: desp }, { data: fol }] = await Promise.all([
+  const [{ data: r }, { data: d }, { data: rec }, { data: desp }, { data: fol }, { data: abertas }] = await Promise.all([
     supabase.from("v_resumo_mensal").select("competencia, faturamento_liquido, despesas_total, lucro").order("competencia"),
     supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).gte("data", [inicioSemana, per.de].sort()[0]).order("data"),
     supabase.from("outras_receitas").select("valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate),
-    supabase.from("despesas").select("tipo, valor").is("excluido_em", null).or(filtroDespesas(per)),
-    supabase.from("folha").select("salario, hora_extra, outros").is("excluido_em", null).gte("competencia", folhaMeses.de).lte("competencia", folhaMeses.ate),
+    supabase.from("despesas").select("tipo, valor, pago_em").is("excluido_em", null).or(filtroDespesas(per)),
+    supabase.from("folha").select("salario, hora_extra, outros, pago_em").is("excluido_em", null).gte("competencia", folhaMeses.de).lte("competencia", folhaMeses.ate),
+    supabase.from("despesas").select("valor, vencimento").is("excluido_em", null).is("pago_em", null).not("vencimento", "is", null),
   ]);
   const resumos = (r ?? []) as Resumo[];
   const dias = (d ?? []) as Dia[];
@@ -45,6 +46,12 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const fixas = soma((desp ?? []).filter((x) => x.tipo === "fixa"), (x) => x.valor);
   const despesas = folha + compras + fixas;
   const lucro = fat - despesas;
+  // O que ainda não saiu do caixa (folha e contas marcadas "a pagar")
+  const folhaAPagar = soma((fol ?? []).filter((x) => !x.pago_em), (x) => n(x.salario) + n(x.hora_extra) + n(x.outros));
+  const despAPagar = soma((desp ?? []).filter((x) => !x.pago_em), (x) => x.valor);
+  const aPagar = (veFolha ? folhaAPagar : 0) + despAPagar;
+  const pago = despesas - (veFolha ? folhaAPagar : 0) - despAPagar;
+  const ateAgora = fat - pago;
   const diasAbertos = doPeriodo.filter((x) => n(x.day_use) + n(x.cozinha_bar) > 0).length;
   const mediaDia = diasAbertos ? (dayUse + bar) / diasAbertos : 0;
   const margem = fat > 0 ? 1 - compras / fat : 0;
@@ -69,6 +76,10 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const conferir = doPeriodo.filter((x) => x.observacao?.toLowerCase().includes("conferir"));
   if (conferir.length) atencao.push(<>Valores fora do normal em {conferir.map((x) => `${x.data.slice(8)}/${x.data.slice(5, 7)}`).join(" e ")}. <Link className="font-medium text-agua-600" href={`/faturamento?${per.query}`}>Conferir</Link></>);
   if (per.mes === mesAtualISO() && !dias.some((x) => x.data === hojeISO())) atencao.push(<>Hoje ainda não tem faturamento lançado. <Link className="font-medium text-agua-600" href="/faturamento">Lançar</Link></>);
+  const vencidas = (abertas ?? []).filter((x) => diasAte(x.vencimento!) < 0);
+  const semana = (abertas ?? []).filter((x) => diasAte(x.vencimento!) >= 0 && diasAte(x.vencimento!) <= 7);
+  if (vencidas.length) atencao.unshift(<><b className="text-coral-600">{vencidas.length} {vencidas.length === 1 ? "conta vencida" : "contas vencidas"}</b> ({brl(soma(vencidas, (x) => x.valor))}). <Link className="font-medium text-agua-600" href="/a-pagar">Ver</Link></>);
+  if (semana.length) atencao.push(<>{semana.length} {semana.length === 1 ? "conta vence" : "contas vencem"} nos próximos 7 dias ({brl(soma(semana, (x) => x.valor))}). <Link className="font-medium text-agua-600" href="/a-pagar">Ver</Link></>);
   if (fixas === 0 && fat > 0) atencao.push(<>Sem contas fixas neste período. <Link className="font-medium text-agua-600" href={`/despesas?${per.query}`}>Lançar</Link></>);
   if (veFolha && folha === 0 && fat > 0) atencao.push(<>Folha vazia neste período. <Link className="font-medium text-agua-600" href={`/folha?mes=${per.mes}`}>Gerar</Link></>);
 
@@ -98,6 +109,11 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
         <section className="cartao p-6 lg:col-span-3">
           <p className="text-sm font-medium text-agua-900/55">Despesas</p>
           <p className="num mt-1 text-[28px] font-semibold leading-none tracking-tight">{brl(despesas)}</p>
+          {aPagar > 0 && (
+            <p className="mt-2 text-xs text-agua-900/55">
+              Já pago <span className="num font-medium text-agua-900">{brlCurto(pago)}</span> · a pagar <Link href="/a-pagar" className="num font-medium text-sol-500 underline">{brlCurto(aPagar)}</Link>
+            </p>
+          )}
           <dl className="mt-6 space-y-3 text-sm">
             {[
               ...(veFolha ? [["Folha", folha] as const] : []),
@@ -120,8 +136,13 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
         {/* Lucro */}
         {veFolha ? (
           <section className={`rounded-3xl p-6 lg:col-span-3 ${positivo ? "bg-verde-500/10" : "bg-coral-500/10"}`}>
-            <p className="text-sm font-medium text-agua-900/55">Lucro</p>
+            <p className="text-sm font-medium text-agua-900/55">{aPagar > 0 ? "Lucro previsto" : "Lucro"}</p>
             <p className={`num mt-1 text-[28px] font-semibold leading-none tracking-tight ${positivo ? "text-verde-600" : "text-coral-600"}`}>{brl(lucro)}</p>
+            {aPagar > 0 && (
+              <p className="mt-2 text-xs text-agua-900/60">
+                Contando só o que já foi pago: <b className={`num whitespace-nowrap ${ateAgora >= 0 ? "text-verde-600" : "text-coral-600"}`}>{brl(ateAgora)}</b>. Ainda faltam {brlCurto(aPagar)} para pagar.
+              </p>
+            )}
             {delta !== null && (
               <p className="mt-6 text-sm text-agua-900/60">
                 <span className={`font-medium ${delta >= 0 ? "text-verde-600" : "text-coral-600"}`}>{delta >= 0 ? "+" : "−"}{brlCurto(Math.abs(delta))}</span>{" "}

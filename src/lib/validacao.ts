@@ -30,7 +30,8 @@ export function primeiroErro(e: z.ZodError) {
   return e.issues[0]?.message ?? "Dados inválidos";
 }
 
-export type Resultado = { ok: boolean; mensagem: string } | null;
+/** Resultado de um formulário. `desfazer` = alteração(ões) que o botão "Desfazer" pode voltar. */
+export type Resultado = { ok: boolean; mensagem: string; desfazer?: number[] } | null;
 
 /** Converte erro do banco em mensagem amigável, sem vazar detalhe técnico. */
 export function erroAmigavel(err: { code?: string; message?: string } | null): string {

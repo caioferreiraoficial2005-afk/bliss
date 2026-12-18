@@ -3,13 +3,13 @@ import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { brl, mesDaUrl } from "@/lib/formato";
 import { Aviso, BotaoExportar, SeletorMes, Titulo, Vazio } from "@/components/ui";
-import { BotaoRemover, Formulario } from "@/components/formularios";
-import { gerarFolha, removerLancamento, salvarFuncionario, salvarLancamento } from "./actions";
+import { BotaoAcao, BotaoRemover, Formulario } from "@/components/formularios";
+import { gerarFolha, pagarFolhaDoMes, removerLancamento, salvarFuncionario, salvarLancamento } from "./actions";
 
 export const metadata = { title: "Funcionários e folha" };
 
 type Func = { id: number; nome: string; setor: string | null; funcao: string | null; salario_base: number | null; ativo: boolean };
-type Lanc = { id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number };
+type Lanc = { id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number; pago_em: string | null };
 
 export default async function Folha({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await exigir("admin", "contador");
@@ -20,7 +20,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   const supabase = await criarCliente();
   const [{ data: f }, { data: l }] = await Promise.all([
     supabase.from("funcionarios").select("id, nome, setor, funcao, salario_base, ativo").is("excluido_em", null).order("ativo", { ascending: false }).order("nome"),
-    supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
+    supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros, pago_em").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
   ]);
   const funcionarios = (f ?? []) as Func[];
   const lancamentos = (l ?? []) as Lanc[];
@@ -29,6 +29,8 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   const editarLanc = p.editar ? lancamentos.find((x) => x.id === Number(p.editar)) : undefined;
   const editarFunc = p.funcionario ? funcionarios.find((x) => x.id === Number(p.funcionario)) : undefined;
   const ativos = funcionarios.filter((x) => x.ativo);
+  const aPagar = lancamentos.filter((x) => !x.pago_em);
+  const totalAPagar = aPagar.reduce((a, x) => a + Number(x.salario) + Number(x.hora_extra) + Number(x.outros), 0);
 
   return (
     <>
@@ -41,6 +43,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
         <div className="rounded-3xl bg-agua-900 p-5 text-white">
           <p className="text-sm font-medium text-white/55">Folha do mês</p>
           <p className="num mt-1 text-2xl font-semibold tracking-tight">{brl(total)}</p>
+          <p className="mt-1 text-xs text-white/60">{lancamentos.length === 0 ? "" : totalAPagar > 0 ? `${brl(totalAPagar)} ainda a pagar` : "Tudo pago"}</p>
         </div>
         <div className="cartao p-5">
           <p className="text-sm font-medium text-agua-900/55">Pessoas na folha</p>
@@ -62,12 +65,19 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
         </form>
       )}
 
+      {admin && aPagar.length > 0 && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sol-400/12 px-4 py-3 text-sm">
+          <span>{aPagar.length} {aPagar.length === 1 ? "pessoa ainda a pagar" : "pessoas ainda a pagar"} nesta folha ({brl(totalAPagar)}).</span>
+          <BotaoAcao acao={pagarFolhaDoMes} campos={{ mes }} rotulo="Marcar a folha como paga" className="botao-sec" confirmar="Marcar como paga toda a folha deste mês que ainda está a pagar?" />
+        </div>
+      )}
+
       <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         <section className="space-y-6">
           {admin && (
             <div className="cartao p-5">
               <h2 className="mb-3 font-semibold text-agua-900">{editarLanc ? "Editar lançamento" : "Lançar na folha"}</h2>
-              <Formulario acao={salvarLancamento} limparAoSalvar={!editarLanc}>
+              <Formulario acao={salvarLancamento} chave={editarLanc ? JSON.stringify(editarLanc) : "novo"} limparAoSalvar={!editarLanc}>
                 {editarLanc && <input type="hidden" name="id" value={editarLanc.id} />}
                 <input type="hidden" name="competencia" value={mes} />
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -94,6 +104,9 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                     <label className="rotulo">Descrição</label>
                     <input name="descricao" maxLength={120} defaultValue={editarLanc?.descricao ?? ""} className="campo" />
                   </div>
+                  <label className="flex items-center gap-2 self-end pb-3 text-sm">
+                    <input type="checkbox" name="paga" defaultChecked={Boolean(editarLanc?.pago_em)} className="h-4 w-4 accent-agua-600" /> Já foi paga
+                  </label>
                 </div>
               </Formulario>
               {editarLanc && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/folha?mes=${mes}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerLancamento} id={editarLanc.id} rotulo="Excluir este lançamento" /></div>)}
@@ -108,6 +121,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                     <div className="min-w-0">
                       <p className="truncate font-medium">{nome.get(x.funcionario_id)}</p>
                       {x.descricao && <p className="truncate text-xs text-agua-900/55">{x.descricao}</p>}
+                      {!x.pago_em && <span className="mt-1 inline-block rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}
                     </div>
                     <p className="num shrink-0 font-semibold">{brl(Number(x.salario) + Number(x.hora_extra) + Number(x.outros))}</p>
                   </div>
@@ -130,7 +144,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
               <tbody>
                 {lancamentos.map((x) => (
                   <tr key={x.id}>
-                    <td className="font-medium">{nome.get(x.funcionario_id)}</td>
+                    <td className="font-medium">{nome.get(x.funcionario_id)}{!x.pago_em && <span className="ml-2 rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}</td>
                     <td className="text-xs text-agua-900/60">{x.descricao}</td>
                     <td className="text-right">{brl(x.salario)}</td>
                     <td className="text-right">{Number(x.hora_extra) ? brl(x.hora_extra) : "—"}</td>
@@ -155,7 +169,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
           {admin && (
             <div className="cartao p-5">
               <h2 className="mb-3 font-semibold text-agua-900">{editarFunc ? `Editar ${editarFunc.nome}` : "Novo funcionário"}</h2>
-              <Formulario acao={salvarFuncionario} limparAoSalvar={!editarFunc}>
+              <Formulario acao={salvarFuncionario} chave={editarFunc ? JSON.stringify(editarFunc) : "novo"} limparAoSalvar={!editarFunc}>
                 {editarFunc && <input type="hidden" name="id" value={editarFunc.id} />}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">

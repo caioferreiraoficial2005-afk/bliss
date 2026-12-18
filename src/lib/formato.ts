@@ -54,6 +54,20 @@ export function fimDoMes(mes: string) {
   const [a, m] = mes.split("-").map(Number);
   return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
 }
+/** Dias entre hoje e a data (negativo = já passou). */
+export function diasAte(iso: string) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const [ha, hm, hd] = hojeISO().split("-").map(Number);
+  return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(ha, hm - 1, hd)) / 86400000);
+}
+/** "vence hoje", "venceu há 3 dias", "vence em 5 dias". */
+export function textoVencimento(iso: string) {
+  const n = diasAte(iso);
+  if (n === 0) return "vence hoje";
+  if (n === 1) return "vence amanhã";
+  if (n === -1) return "venceu ontem";
+  return n < 0 ? `venceu há ${-n} dias` : `vence em ${n} dias`;
+}
 /** Data ISO de N dias atrás (fuso de Alagoas). */
 export function diasAtrasISO(n: number) {
   const [a, m, d] = hojeISO().split("-").map(Number);
