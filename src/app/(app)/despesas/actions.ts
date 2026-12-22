@@ -22,8 +22,9 @@ const esquema = z.object({
   id: id.optional(),
   competencia: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido"),
   data: z.preprocess((v) => (v ? v : null), dataISO("Data").nullable()),
-  tipo: z.enum(["variavel", "fixa"], { error: "Escolha se é variável ou fixa" }),
-  categoria: z.string().trim().min(1, "Informe a categoria").max(60),
+  tipo: z.enum(["variavel", "fixa", "investimento"], { error: "Escolha o tipo da despesa" }),
+  // Sempre em maiúsculas, para "cozinha" e "COZINHA" não virarem duas categorias.
+  categoria: z.string().trim().min(1, "Informe a categoria").max(60).transform((v) => v.replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")),
   fornecedor: textoOpcional(120),
   descricao: textoOpcional(200),
   setor: textoOpcional(60),

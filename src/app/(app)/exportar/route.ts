@@ -2,7 +2,7 @@ import writeExcelFile from "write-excel-file/node";
 import { lerSessao } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { DIAS_SEMANA, diaSemana } from "@/lib/formato";
-import { DIAS_LONGOS, TIPOS_RECEITA } from "@/lib/categorias";
+import { DIAS_LONGOS, TIPOS_DESPESA, TIPOS_RECEITA, ehTipoDespesa } from "@/lib/categorias";
 import { filtroDespesas, mesesDaFolha, periodoDaUrl } from "@/lib/periodo";
 
 /**
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const per = periodoDaUrl(p);
   // Filtros opcionais (os mesmos das telas). Com "abas", o arquivo traz só aquele assunto.
   const so = p.abas === "despesas" || p.abas === "faturamento" ? p.abas : null;
-  const fTipo = p.tipo === "fixa" || p.tipo === "variavel" ? p.tipo : null;
+  const fTipo = ehTipoDespesa(p.tipo) ? p.tipo : null;
   const fCat = typeof p.cat === "string" && p.cat.length <= 60 ? p.cat : "";
   const fDia = /^[0-6]$/.test(p.dia ?? "") ? Number(p.dia) : null;
   const fRec = p.rec && p.rec in TIPOS_RECEITA ? p.rec : null;
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
   const R = (receitas ?? []).filter((x) => !fRec || x.tipo === fRec);
   const E = (despesas ?? []).filter((x) => (!fTipo || x.tipo === fTipo) && (!fCat || x.categoria === fCat));
   const F = folha ?? [];
-  const filtrosTexto = [fTipo && (fTipo === "fixa" ? "só fixas" : "só variáveis"), fCat && `categoria ${fCat}`, fDia !== null && `só ${DIAS_LONGOS[fDia].toLowerCase()}`, fRec && `receitas: ${TIPOS_RECEITA[fRec as keyof typeof TIPOS_RECEITA]}`].filter(Boolean).join(" · ");
+  const filtrosTexto = [fTipo && `só ${TIPOS_DESPESA[fTipo].toLowerCase()}`, fCat && `categoria ${fCat}`, fDia !== null && `só ${DIAS_LONGOS[fDia].toLowerCase()}`, fRec && `receitas: ${TIPOS_RECEITA[fRec as keyof typeof TIPOS_RECEITA]}`].filter(Boolean).join(" · ");
   const linhaFiltro = (colunas: number): Celula[][] => (filtrosTexto ? [[{ value: `Filtro: ${filtrosTexto}` }, ...Array(colunas - 1).fill(null)]] : []);
   const nomes = new Map((funcs ?? []).map((f: { id: number; nome: string }) => [f.id, f.nome]));
 
@@ -61,6 +61,7 @@ export async function GET(req: Request) {
   const outras = R.reduce((a, x) => a + n(x.valor), 0);
   const compras = E.filter((x) => x.tipo === "variavel").reduce((a, x) => a + n(x.valor), 0);
   const fixas = E.filter((x) => x.tipo === "fixa").reduce((a, x) => a + n(x.valor), 0);
+  const invest = E.filter((x) => x.tipo === "investimento").reduce((a, x) => a + n(x.valor), 0);
   const totalFolha = F.reduce((a, x) => a + n(x.salario) + n(x.hora_extra) + n(x.outros), 0);
   const fat = dayUse + bar + outras;
 
@@ -77,7 +78,9 @@ export async function GET(req: Request) {
     [{ value: "Compras (despesas variáveis)" }, dinheiro(compras)],
     [{ value: "Contas fixas" }, dinheiro(fixas)],
     [{ value: "Despesas", fontWeight: "bold" }, dinheiro(compras + fixas + (veFolha ? totalFolha : 0), true)],
-    ...(veFolha ? [[null, null] as Celula[], [{ value: "Lucro", fontWeight: "bold" }, dinheiro(fat - compras - fixas - totalFolha, true)] as Celula[]] : []),
+    ...(veFolha ? [[null, null] as Celula[], [{ value: "Lucro da operação", fontWeight: "bold" }, dinheiro(fat - compras - fixas - totalFolha, true)] as Celula[]] : []),
+    ...(invest > 0 ? [[{ value: "Investimentos (fora do lucro)" }, dinheiro(invest)] as Celula[]] : []),
+    ...(veFolha && invest > 0 ? [[{ value: "Depois dos investimentos", fontWeight: "bold" }, dinheiro(fat - compras - fixas - totalFolha - invest, true)] as Celula[]] : []),
     ...(per.modo === "intervalo" ? [[null, null] as Celula[], [{ value: "Obs.: em datas soltas, a folha e as contas sem data contam o mês inteiro." }, null] as Celula[]] : []),
   ];
 
@@ -111,8 +114,8 @@ export async function GET(req: Request) {
       columns: [{ width: 10 }, { width: 12 }, { width: 10 }, { width: 28 }, { width: 34 }, { width: 38 }, { width: 18 }, { width: 14 }, { width: 11 }, { width: 12 }, { width: 12 }, { width: 14 }, { width: 48 }, { width: 50 }],
       data: [
         cabecalho("Mês", "Data", "Tipo", "Categoria", "Fornecedor", "Descrição", "Setor", "Valor", "Situação", "Vencimento", "Pago em", "Nº da nota", "Chave da NF-e", "Código de barras"),
-        ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(x.tipo === "fixa" ? "Fixa" : "Variável"), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.pago_em ? "Paga" : "A pagar"), data(x.vencimento), data(x.pago_em), txt(x.numero_nota), txt(x.chave_nfe), txt(x.codigo_barras)]),
-        [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas, true), null, null, null, null, null, null],
+        ...E.map((x): Celula[] => [txt(mes(x.competencia)), data(x.data), txt(TIPOS_DESPESA[x.tipo as keyof typeof TIPOS_DESPESA] ?? x.tipo), txt(x.categoria), txt(x.fornecedor), txt(x.descricao), txt(x.setor), dinheiro(x.valor), txt(x.pago_em ? "Paga" : "A pagar"), data(x.vencimento), data(x.pago_em), txt(x.numero_nota), txt(x.chave_nfe), txt(x.codigo_barras)]),
+        [{ value: "Total", fontWeight: "bold" }, null, null, null, null, null, null, dinheiro(compras + fixas + invest, true), null, null, null, null, null, null],
         ...linhaFiltro(14),
       ],
     },

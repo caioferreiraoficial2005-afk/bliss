@@ -24,17 +24,17 @@ export function Menu({ itens, nome, papel }: { itens: ItemMenu[]; nome: string; 
       {/* Computador: barra preta lateral, só ícones grandes + nome curto */}
       <aside className="fixed bottom-3 left-3 top-3 z-30 hidden w-[92px] flex-col items-center rounded-[28px] bg-agua-900 py-5 lg:flex">
         <img src="/logo-simbolo.png" alt="Bliss" className="h-14 w-14 rounded-2xl" />
-        <nav className="mt-7 flex flex-1 flex-col items-center gap-1.5">
+        <nav className="mt-5 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none]">
           {itens.map((i) => (
             <Link
               key={i.href}
               href={i.href}
               title={i.rotulo}
-              className={`flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2.5 text-[10.5px] font-medium transition ${
+              className={`flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-medium transition ${
                 ativo(i.href) ? "bg-white text-agua-900" : "text-white/55 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <Icone nome={i.icone} className="h-[26px] w-[26px]" />
+              <Icone nome={i.icone} className="h-6 w-6" />
               {i.curto}
             </Link>
           ))}

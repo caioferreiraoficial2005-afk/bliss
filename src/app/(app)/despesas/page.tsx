@@ -6,13 +6,13 @@ import { filtroDespesas, periodoDaUrl } from "@/lib/periodo";
 import { BotaoExportar, SeletorPeriodo, Titulo, Vazio } from "@/components/ui";
 import { BotaoAcao, BotaoRemover, Formulario } from "@/components/formularios";
 import { FiltroLista } from "@/components/filtro";
-import { CATEGORIAS_DESPESA_FIXAS } from "@/lib/categorias";
+import { CATEGORIAS_DESPESA_FIXAS, ehTipoDespesa, type TipoDespesa } from "@/lib/categorias";
 import { copiarFixas, marcarPaga, removerDespesa, salvarDespesa } from "./actions";
 
 export const metadata = { title: "Despesas" };
 
 type Despesa = {
-  id: number; competencia: string; data: string | null; tipo: "variavel" | "fixa"; categoria: string;
+  id: number; competencia: string; data: string | null; tipo: TipoDespesa; categoria: string;
   fornecedor: string | null; descricao: string | null; setor: string | null; valor: number;
   numero_nota: string | null; chave_nfe: string | null; anexo_path: string | null;
   vencimento: string | null; pago_em: string | null; codigo_barras: string | null;
@@ -23,7 +23,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   const p = await searchParams;
   const per = periodoDaUrl(p);
   const mes = per.mes;
-  const filtro = p.tipo === "fixa" || p.tipo === "variavel" ? p.tipo : null;
+  const filtro = ehTipoDespesa(p.tipo) ? p.tipo : null;
   const podeEditar = s.papel !== "contador";
 
   const supabase = await criarCliente();
@@ -50,6 +50,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
 
   const totalVar = todas.filter((d) => d.tipo === "variavel").reduce((a, d) => a + Number(d.valor), 0);
   const totalFixa = todas.filter((d) => d.tipo === "fixa").reduce((a, d) => a + Number(d.valor), 0);
+  const totalInv = todas.filter((d) => d.tipo === "investimento").reduce((a, d) => a + Number(d.valor), 0);
   const porCategoria = Object.entries(
     lista.reduce<Record<string, number>>((a, d) => ({ ...a, [d.categoria]: (a[d.categoria] ?? 0) + Number(d.valor) }), {}),
   ).sort((x, y) => y[1] - x[1]);
@@ -72,6 +73,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           ["Todas", null],
           ["Variáveis", "variavel"],
           ["Fixas", "fixa"],
+          ["Investimentos", "investimento"],
         ].map(([r, v]) => (
           <Link
             key={r}
@@ -93,10 +95,11 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         {semNota > 0 && <span className="ml-auto text-xs text-sol-500">{semNota} despesa(s) acima de R$ 500 sem nota</span>}
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className={`mb-6 grid gap-4 sm:grid-cols-2 ${totalInv > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Resumo rotulo="Variáveis" valor={totalVar} />
         <Resumo rotulo="Fixas" valor={totalFixa} />
-        <Resumo rotulo={cat ? "Total da categoria" : "Total (sem folha)"} valor={totalVar + totalFixa} destaque nota={aPagar > 0 ? `${brl(aPagar)} ainda a pagar` : undefined} />
+        {totalInv > 0 && <Resumo rotulo="Investimentos" valor={totalInv} nota="fora do lucro da operação" />}
+        <Resumo rotulo={cat ? "Total da categoria" : "Total (sem folha)"} valor={totalVar + totalFixa + totalInv} destaque nota={aPagar > 0 ? `${brl(aPagar)} ainda a pagar` : undefined} />
       </div>
 
       {podeEditar && semFixas && (
@@ -128,6 +131,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 <select name="tipo" defaultValue={editar?.tipo ?? "variavel"} className="campo">
                   <option value="variavel">Variável (compra)</option>
                   <option value="fixa">Fixa (conta do mês)</option>
+                  <option value="investimento">Investimento (infraestrutura, obra, equipamento)</option>
                 </select>
               </div>
               <div>
@@ -226,7 +230,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 <tr key={d.id}>
                   <td className="whitespace-nowrap">{dataBR(d.data)}</td>
                   <td className="whitespace-nowrap">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${d.tipo === "fixa" ? "bg-agua-100 text-agua-800" : "bg-areia-100 text-agua-900/70"}`}>{d.categoria}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${d.tipo === "fixa" ? "bg-agua-100 text-agua-800" : d.tipo === "investimento" ? "bg-verde-500/10 text-verde-600" : "bg-areia-100 text-agua-900/70"}`}>{d.categoria}</span>
                   </td>
                   <td className="min-w-60">
                     <p className="font-medium">{d.fornecedor ?? "—"}</p>

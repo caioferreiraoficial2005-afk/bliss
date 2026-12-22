@@ -13,6 +13,8 @@ const TRACOS: Record<string, React.ReactNode> = {
   esq: <path d="m14.5 6-6 6 6 6" />,
   dir: <path d="m9.5 6 6 6-6 6" />,
   boleto: (<><rect x="2.5" y="5" width="19" height="14" rx="3" /><path d="M6.5 9v6M9.5 9v6M12 9v6M14.5 9v4M17.5 9v6" /></>),
+  estoque: (<><path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16z" /><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8" /></>),
+  banco: (<><path d="M3.5 9 12 4l8.5 5" /><path d="M5.5 9.5v7M10 9.5v7M14 9.5v7M18.5 9.5v7M3.5 19.5h17" /></>),
   calendario: (<><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),
 };
 

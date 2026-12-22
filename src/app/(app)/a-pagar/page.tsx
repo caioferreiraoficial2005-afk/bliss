@@ -2,7 +2,7 @@ import Link from "next/link";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { brl, dataBR, diasAte, hojeISO, mesAtualISO, mesLongo, textoVencimento } from "@/lib/formato";
-import { CATEGORIAS_DESPESA_FIXAS } from "@/lib/categorias";
+import { CATEGORIAS_DESPESA_FIXAS, TIPOS_DESPESA, type TipoDespesa } from "@/lib/categorias";
 import { Titulo, Vazio } from "@/components/ui";
 import { BotaoAcao, Formulario } from "@/components/formularios";
 import { CopiarCodigo } from "@/components/copiar";
@@ -12,7 +12,7 @@ import { pagarFolhaDoMes } from "../folha/actions";
 export const metadata = { title: "Contas a pagar" };
 
 type Conta = {
-  id: number; competencia: string; tipo: "variavel" | "fixa"; categoria: string; fornecedor: string | null;
+  id: number; competencia: string; tipo: TipoDespesa; categoria: string; fornecedor: string | null;
   descricao: string | null; valor: number; vencimento: string | null; codigo_barras: string | null; anexo_path: string | null;
 };
 type LinhaFolha = { competencia: string; salario: number; hora_extra: number; outros: number };
@@ -118,7 +118,7 @@ export default async function APagar() {
                       <div className="min-w-0">
                         <p className="truncate font-medium">{x.fornecedor ?? x.descricao ?? x.categoria}</p>
                         <p className="truncate text-xs text-agua-900/55">
-                          {x.categoria} · {x.tipo === "fixa" ? "fixa" : "variável"} · mês {x.competencia.slice(5, 7)}/{x.competencia.slice(0, 4)}
+                          {x.categoria} · {TIPOS_DESPESA[x.tipo].toLowerCase()} · mês {x.competencia.slice(5, 7)}/{x.competencia.slice(0, 4)}
                           {x.fornecedor && x.descricao ? ` · ${x.descricao}` : ""}
                         </p>
                         {x.vencimento && (
@@ -174,6 +174,7 @@ export default async function APagar() {
                     <select name="tipo" defaultValue="fixa" className="campo">
                       <option value="fixa">Fixa (conta do mês)</option>
                       <option value="variavel">Variável (compra)</option>
+                      <option value="investimento">Investimento</option>
                     </select>
                   </div>
                   <div>

@@ -28,9 +28,9 @@ function Setas({ mes, caminho, rotulo, extra = {} }: { mes: string; caminho: str
 }
 
 /** Só mês (usado na folha, que é mensal). */
-export function SeletorMes({ mes, caminho }: { mes: string; caminho: string }) {
+export function SeletorMes({ mes, caminho, extra }: { mes: string; caminho: string; extra?: Record<string, string> }) {
   const r = mesLongo(mes);
-  return <Setas mes={mes} caminho={caminho} rotulo={r[0].toUpperCase() + r.slice(1)} />;
+  return <Setas mes={mes} caminho={caminho} rotulo={r[0].toUpperCase() + r.slice(1)} extra={extra} />;
 }
 
 /** Mês com setas + escolha livre "de tal dia até tal dia". */

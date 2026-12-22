@@ -14,6 +14,9 @@ const TABELAS: Record<string, string> = {
   funcionarios: "Funcionários",
   folha: "Folha",
   perfis: "Usuários",
+  saldos: "Banco e caixa",
+  produtos: "Produtos",
+  estoque_movimentos: "Estoque",
 };
 const COR_ACAO: Record<string, string> = {
   criou: "bg-verde-500/10 text-verde-600",
@@ -26,9 +29,10 @@ const NOME_CAMPO: Record<string, string> = {
   day_use: "day use", cozinha_bar: "cozinha/bar", taxa_servico: "taxa de serviço", observacao: "observação",
   competencia: "mês", descricao: "descrição", pago_em: "pago em", vencimento: "vencimento", codigo_barras: "código de barras",
   numero_nota: "nº da nota", chave_nfe: "chave da nota", anexo_path: "arquivo", hora_extra: "hora extra",
-  salario_base: "salário-base", funcionario_id: "funcionário",
+  salario_base: "salário-base", funcionario_id: "funcionário", produto_id: "produto", quantidade: "quantidade",
+  valor_unitario: "valor de cada", preco_venda: "preço de venda",
 };
-const DESFAZIVEL = new Set(["faturamento_diario", "outras_receitas", "despesas", "funcionarios", "folha"]);
+const DESFAZIVEL = new Set(["faturamento_diario", "outras_receitas", "despesas", "funcionarios", "folha", "saldos", "produtos", "estoque_movimentos"]);
 const IGNORAR = new Set(["criado_por", "criado_em", "atualizado_por", "atualizado_em", "excluido_em", "id"]);
 
 type Evento = {

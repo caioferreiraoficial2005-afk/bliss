@@ -11,6 +11,8 @@ const MENU: ItemMenu[] = [
   { href: "/faturamento", rotulo: "Faturamento", curto: "Faturamento", icone: "caixa", papeis: ["admin", "gerente", "contador", "operador"] },
   { href: "/despesas", rotulo: "Despesas", curto: "Despesas", icone: "despesa", papeis: ["admin", "gerente", "contador"] },
   { href: "/a-pagar", rotulo: "Contas a pagar", curto: "A pagar", icone: "boleto", papeis: ["admin", "gerente", "contador"] },
+  { href: "/estoque", rotulo: "Estoque", curto: "Estoque", icone: "estoque", papeis: ["admin", "gerente", "contador"] },
+  { href: "/banco", rotulo: "Banco e caixa", curto: "Banco", icone: "banco", papeis: ["admin", "contador"] },
   { href: "/folha", rotulo: "Funcionários e folha", curto: "Folha", icone: "equipe", papeis: ["admin", "contador"] },
   { href: "/usuarios", rotulo: "Usuários", curto: "Usuários", icone: "chave", papeis: ["admin"] },
   { href: "/auditoria", rotulo: "Histórico", curto: "Histórico", icone: "historico", papeis: ["admin"] },

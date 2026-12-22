@@ -6,6 +6,7 @@ import { brl, brlCurto, DIAS_SEMANA, diasAte, diasAtrasISO, diaSemana, hojeISO, 
 import { filtroDespesas, mesesDaFolha, periodoDaUrl } from "@/lib/periodo";
 import { BotaoExportar, SeletorPeriodo, Titulo } from "@/components/ui";
 import { GraficoDiario, GraficoMensal, GraficoSemana } from "@/components/graficos";
+import { resumoSaldo } from "@/lib/saldo";
 
 export const metadata = { title: "Painel" };
 
@@ -32,6 +33,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
     supabase.from("folha").select("salario, hora_extra, outros, pago_em").is("excluido_em", null).gte("competencia", folhaMeses.de).lte("competencia", folhaMeses.ate),
     supabase.from("despesas").select("valor, vencimento").is("excluido_em", null).is("pago_em", null).not("vencimento", "is", null),
   ]);
+  const saldo = veFolha ? await resumoSaldo(supabase) : null;
   const resumos = (r ?? []) as Resumo[];
   const dias = (d ?? []) as Dia[];
   const doPeriodo = dias.filter((x) => x.data >= per.de && x.data <= per.ate);
@@ -44,11 +46,12 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const folha = soma(fol, (x) => n(x.salario) + n(x.hora_extra) + n(x.outros));
   const compras = soma((desp ?? []).filter((x) => x.tipo === "variavel"), (x) => x.valor);
   const fixas = soma((desp ?? []).filter((x) => x.tipo === "fixa"), (x) => x.valor);
+  const investimentos = soma((desp ?? []).filter((x) => x.tipo === "investimento"), (x) => x.valor);
   const despesas = folha + compras + fixas;
   const lucro = fat - despesas;
   // O que ainda não saiu do caixa (folha e contas marcadas "a pagar")
   const folhaAPagar = soma((fol ?? []).filter((x) => !x.pago_em), (x) => n(x.salario) + n(x.hora_extra) + n(x.outros));
-  const despAPagar = soma((desp ?? []).filter((x) => !x.pago_em), (x) => x.valor);
+  const despAPagar = soma((desp ?? []).filter((x) => !x.pago_em && x.tipo !== "investimento"), (x) => x.valor);
   const aPagar = (veFolha ? folhaAPagar : 0) + despAPagar;
   const pago = despesas - (veFolha ? folhaAPagar : 0) - despAPagar;
   const ateAgora = fat - pago;
@@ -152,6 +155,11 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
             <p className="mt-2 text-sm text-agua-900/60">
               {fat > 0 ? <>De cada R$ 100 que entram, {positivo ? "sobram" : "faltam"} <b className="num">R$ {Math.abs(Math.round((lucro / fat) * 100))}</b>.</> : "Sem faturamento no período."}
             </p>
+            {investimentos > 0 && (
+              <p className="mt-3 border-t border-black/5 pt-3 text-xs text-agua-900/60">
+                Investimentos no período: <b className="num">{brl(investimentos)}</b> (fora do lucro). Depois deles: <b className={`num whitespace-nowrap ${lucro - investimentos >= 0 ? "text-verde-600" : "text-coral-600"}`}>{brl(lucro - investimentos)}</b>.
+              </p>
+            )}
             {per.modo === "intervalo" && (
               <p className="mt-3 text-xs text-agua-900/50">Em datas soltas, a folha e as contas sem data contam o mês inteiro. Para o lucro certo, veja o mês fechado.</p>
             )}
@@ -187,8 +195,49 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
           </section>
         )}
 
+        {/* Dinheiro: banco + caixa */}
+        {veFolha && saldo && (
+          <section className={`cartao p-6 ${atencao.length ? "lg:col-span-4" : "lg:col-span-8"}`}>
+            <p className="text-sm font-medium text-agua-900/55">Dinheiro hoje (banco + caixa)</p>
+            {saldo.ultima && saldo.hoje ? (
+              <>
+                <p className="num mt-1 text-[28px] font-semibold leading-none tracking-tight">{brl(saldo.hoje.previsto)}</p>
+                <p className="mt-2 text-sm text-agua-900/55">
+                  Previsto pelo sistema, a partir do saldo de {saldo.ultima.data.slice(8)}/{saldo.ultima.data.slice(5, 7)} ({brlCurto(saldo.ultima.total)}).
+                </p>
+                {saldo.conferencias[0]?.anterior && Math.abs(saldo.conferencias[0].anterior.diferenca) >= 1 && (
+                  <p className="mt-2 text-sm">
+                    Na última conferência faltou bater{" "}
+                    <b className={`num ${saldo.conferencias[0].anterior.diferenca < 0 ? "text-coral-600" : ""}`}>{brl(Math.abs(saldo.conferencias[0].anterior.diferenca))}</b>.
+                  </p>
+                )}
+                <Link href="/banco" className="mt-4 inline-block text-sm font-medium text-agua-600">Conferir saldo</Link>
+              </>
+            ) : (
+              <>
+                <p className="mt-3 text-sm text-agua-900/60">Informe quanto tem no banco e no caixa para o sistema acompanhar e conferir.</p>
+                <Link href="/banco" className="botao mt-4 inline-flex">Informar saldo</Link>
+              </>
+            )}
+          </section>
+        )}
+
+        {/* Atenção */}
+        {atencao.length > 0 && (
+          <section className={`cartao p-6 ${veFolha ? "lg:col-span-4" : "lg:col-span-12"}`}>
+            <h2 className="mb-3 text-base font-semibold">Para resolver</h2>
+            <ul className="divide-y divide-black/5 text-sm">
+              {atencao.map((a, i) => (
+                <li key={i} className="flex gap-3 py-3">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sol-400" />
+                  <span className="text-agua-900/80">{a}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {/* Mês a mês */}
-        <section className={`cartao p-6 ${veFolha ? "lg:col-span-8" : "lg:col-span-12"}`}>
+        <section className="cartao p-6 lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold">Mês a mês</h2>
             <p className="flex items-center gap-4 text-xs text-agua-900/55">
@@ -201,26 +250,12 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
         </section>
 
         {/* Dia da semana */}
-        <section className={`cartao p-6 ${atencao.length ? "lg:col-span-7" : "lg:col-span-12"}`}>
+        <section className="cartao p-6 lg:col-span-4">
           <h2 className="text-base font-semibold">Quanto rende cada dia da semana</h2>
           <p className="mb-4 text-sm text-agua-900/50">Média por dia aberto, últimos 4 meses</p>
           <GraficoSemana dados={dadosSemana} />
         </section>
 
-        {/* Atenção */}
-        {atencao.length > 0 && (
-          <section className="cartao p-6 lg:col-span-5">
-            <h2 className="mb-3 text-base font-semibold">Para resolver</h2>
-            <ul className="divide-y divide-black/5 text-sm">
-              {atencao.map((a, i) => (
-                <li key={i} className="flex gap-3 py-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sol-400" />
-                  <span className="text-agua-900/80">{a}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
     </>
   );
