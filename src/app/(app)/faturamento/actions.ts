@@ -13,11 +13,11 @@ const esquemaDia = z
     id: id.optional(),
     data: dataISO("Data"),
     day_use: dinheiro("Day use"),
-    cozinha_bar: dinheiro("Cozinha/bar"),
+    cozinha_bar: dinheiro("Bar e restaurante"),
     taxa_servico: dinheiro("Taxa de serviço", { obrigatorio: false }),
     observacao: textoOpcional(500),
   })
-  .refine((d) => d.taxa_servico <= d.cozinha_bar, { message: "A taxa de serviço não pode ser maior que a venda da cozinha/bar." });
+  .refine((d) => d.taxa_servico <= d.cozinha_bar, { message: "A taxa de serviço não pode ser maior que a venda do bar e restaurante." });
 
 export async function salvarDia(_: Resultado, form: FormData): Promise<Resultado> {
   await exigir("admin", "gerente", "operador");

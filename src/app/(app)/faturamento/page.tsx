@@ -15,6 +15,8 @@ export const metadata = { title: "Faturamento" };
 type Dia = { id: number; data: string; day_use: number; cozinha_bar: number; taxa_servico: number; observacao: string | null };
 type Receita = { id: number; data: string; tipo: keyof typeof TIPOS_RECEITA; descricao: string | null; valor: number };
 
+const pct = (parte: number, todo: number) => `${todo ? Math.round((parte / todo) * 100) : 0}%`;
+
 export default async function Faturamento({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await exigir("admin", "gerente", "contador", "operador");
   const p = await searchParams;
@@ -55,7 +57,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias" : "Day use, cozinha/bar e outras receitas"}>
+      <Titulo titulo="Faturamento" sub={caixa ? "Últimos 7 dias" : "Day use, bar e restaurante e outras receitas"}>
         {!caixa && <><SeletorPeriodo per={per} caminho="/faturamento" extra={filtros} /><BotaoExportar query={`${q}&abas=faturamento`} titulo="Baixa em Excel o faturamento que está na tela" /></>}
       </Titulo>
 
@@ -75,7 +77,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 <input name="day_use" inputMode="decimal" required placeholder="0,00" defaultValue={editarDia?.day_use ?? ""} className="campo num" />
               </div>
               <div>
-                <label className="rotulo">Cozinha/bar (R$)</label>
+                <label className="rotulo">Bar e restaurante (R$)</label>
                 <input name="cozinha_bar" inputMode="decimal" required placeholder="0,00" defaultValue={editarDia?.cozinha_bar ?? ""} className="campo num" />
               </div>
               <div>
@@ -87,10 +89,35 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 <input name="observacao" maxLength={500} defaultValue={editarDia?.observacao ?? ""} className="campo" />
               </div>
             </div>
-            <p className="mt-2 text-xs text-agua-900/50">Cozinha/bar com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
+            <p className="mt-2 text-xs text-agua-900/50">Bar e restaurante com a taxa incluída. A taxa sai do faturamento líquido (vai pra equipe).</p>
           </Formulario>
           {editarDia && (podeRemover ? (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/faturamento?${q}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerDia} id={editarDia.id} rotulo="Excluir este dia" /></div>) : <Link href={`/faturamento?${q}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>)}
         </section>
+      )}
+
+      {listaDias.length > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-3xl bg-areia-100 p-4 sm:p-5">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-agua-900/55"><span className="h-2 w-2 rounded-full bg-agua-600" />Day use</p>
+            <p className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{brl(tot.du)}</p>
+            <p className="mt-1 text-xs text-agua-900/50">{pct(tot.du, tot.du + tot.cb - tot.tx)} · média {brl(tot.du / listaDias.length)}/dia</p>
+          </div>
+          <div className="rounded-3xl bg-areia-100 p-4 sm:p-5">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-agua-900/55"><span className="h-2 w-2 rounded-full bg-[#a9cbff]" />Bar e restaurante</p>
+            <p className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{brl(tot.cb - tot.tx)}</p>
+            <p className="mt-1 text-xs text-agua-900/50">{pct(tot.cb - tot.tx, tot.du + tot.cb - tot.tx)} · sem a taxa de serviço</p>
+          </div>
+          <div className="rounded-3xl bg-areia-100 p-4 sm:p-5">
+            <p className="text-sm font-medium text-agua-900/55">Taxa de serviço</p>
+            <p className="num mt-1 text-xl font-semibold tracking-tight text-agua-900/70 sm:text-2xl">{brl(tot.tx)}</p>
+            <p className="mt-1 text-xs text-agua-900/50">vai para a equipe</p>
+          </div>
+          <div className="rounded-3xl bg-agua-900 p-4 text-white sm:p-5">
+            <p className="text-sm font-medium text-white/55">Total dos dias</p>
+            <p className="num mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{brl(tot.du + tot.cb - tot.tx)}</p>
+            <p className="mt-1 text-xs text-white/60">{listaDias.length} {listaDias.length === 1 ? "dia" : "dias"}{totRec > 0 ? ` · + ${brl(totRec)} de outras receitas` : ""}</p>
+          </div>
+        </div>
       )}
 
       <section className="cartao mb-6 overflow-x-auto">
@@ -117,7 +144,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                   <p className="num text-base font-semibold">{brl(liquido)}</p>
                 </div>
                 <p className="num mt-1 text-xs text-agua-900/55">
-                  Day use {brl(d.day_use)} · Bar {brl(d.cozinha_bar)}{Number(d.taxa_servico) > 0 ? ` · Taxa ${brl(d.taxa_servico)}` : ""}
+                  Day use {brl(d.day_use)} · Bar e rest. {brl(d.cozinha_bar)}{Number(d.taxa_servico) > 0 ? ` · Taxa ${brl(d.taxa_servico)}` : ""}
                 </p>
                 {d.observacao && <p className="mt-1 text-xs text-sol-500">{d.observacao}</p>}
                 {(podeLancar || podeRemover) && (
@@ -130,16 +157,23 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
             );
           })}
           {listaDias.length > 0 && (
-            <li className="flex items-baseline justify-between px-5 py-4 font-semibold">
-              <span>{listaDias.length} dias</span>
-              <span className="num">{brl(tot.du + tot.cb - tot.tx)}</span>
+            <li className="px-5 py-4">
+              <div className="flex items-baseline justify-between font-semibold">
+                <span>{listaDias.length} dias</span>
+                <span className="num">{brl(tot.du + tot.cb - tot.tx)}</span>
+              </div>
+              <dl className="num mt-2 space-y-1 text-sm">
+                <div className="flex justify-between"><dt className="text-agua-900/60">Day use</dt><dd className="font-medium">{brl(tot.du)}</dd></div>
+                <div className="flex justify-between"><dt className="text-agua-900/60">Bar e restaurante</dt><dd className="font-medium">{brl(tot.cb)}</dd></div>
+                {tot.tx > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Taxa de serviço (sai)</dt><dd className="font-medium text-agua-900/60">−{brl(tot.tx)}</dd></div>}
+              </dl>
             </li>
           )}
         </ul>
         <table className="tabela num hidden md:table">
           <thead>
             <tr>
-              <th>Data</th><th>Dia</th><th className="text-right">Day use</th><th className="text-right">Cozinha/bar</th>
+              <th>Data</th><th>Dia</th><th className="text-right">Day use</th><th className="text-right">Bar e restaurante</th>
               <th className="text-right">Taxa</th><th className="text-right">Líquido</th><th>Obs.</th><th />
             </tr>
           </thead>

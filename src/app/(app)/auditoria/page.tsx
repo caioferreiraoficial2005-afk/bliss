@@ -26,7 +26,7 @@ const COR_ACAO: Record<string, string> = {
   apagou: "bg-coral-600 text-white",
 };
 const NOME_CAMPO: Record<string, string> = {
-  day_use: "day use", cozinha_bar: "cozinha/bar", taxa_servico: "taxa de serviço", observacao: "observação",
+  day_use: "day use", cozinha_bar: "bar e restaurante", taxa_servico: "taxa de serviço", observacao: "observação",
   competencia: "mês", descricao: "descrição", pago_em: "pago em", vencimento: "vencimento", codigo_barras: "código de barras",
   numero_nota: "nº da nota", chave_nfe: "chave da nota", anexo_path: "arquivo", hora_extra: "hora extra",
   salario_base: "salário-base", funcionario_id: "funcionário", produto_id: "produto", quantidade: "quantidade",

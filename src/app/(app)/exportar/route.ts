@@ -70,7 +70,7 @@ export async function GET(req: Request) {
     [{ value: "Período" }, { value: `${per.de.split("-").reverse().join("/")} a ${per.ate.split("-").reverse().join("/")}` }],
     [null, null],
     [{ value: "Day use" }, dinheiro(dayUse)],
-    [{ value: "Cozinha/bar (sem taxa de serviço)" }, dinheiro(bar)],
+    [{ value: "Bar e restaurante (sem taxa de serviço)" }, dinheiro(bar)],
     [{ value: "Outras receitas" }, dinheiro(outras)],
     [{ value: "Faturamento", fontWeight: "bold" }, dinheiro(fat, true)],
     [null, null],
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
       stickyRowsCount: 1,
       columns: [{ width: 12 }, { width: 8 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 40 }],
       data: [
-        cabecalho("Data", "Dia", "Day use", "Cozinha/bar", "Taxa de serviço", "Líquido", "Observação"),
+        cabecalho("Data", "Dia", "Day use", "Bar e restaurante", "Taxa de serviço", "Líquido", "Observação"),
         ...D.map((x): Celula[] => [data(x.data), txt(DIAS_SEMANA[diaSemana(x.data)]), dinheiro(x.day_use), dinheiro(x.cozinha_bar), dinheiro(x.taxa_servico), dinheiro(n(x.day_use) + n(x.cozinha_bar) - n(x.taxa_servico)), txt(x.observacao)]),
         [{ value: "Total", fontWeight: "bold" }, null, dinheiro(dayUse, true), dinheiro(D.reduce((a, x) => a + n(x.cozinha_bar), 0), true), dinheiro(D.reduce((a, x) => a + n(x.taxa_servico), 0), true), dinheiro(dayUse + bar, true), null],
         ...linhaFiltro(7),

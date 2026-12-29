@@ -16,7 +16,7 @@ const tooltip = {
 };
 const eixo = { tickLine: false, axisLine: false, fontSize: 11, stroke: "#8e8e93" } as const;
 
-export function GraficoMensal({ dados, comLucro }: { dados: { mes: string; faturamento: number; despesas: number; lucro: number }[]; comLucro: boolean }) {
+export function GraficoMensal({ dados, comLucro }: { dados: { mes: string; dayUse: number; bar: number; outras: number; despesas: number; lucro: number }[]; comLucro: boolean }) {
   return (
     <ResponsiveContainer width="100%" height={230}>
       <ComposedChart data={dados} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={4}>
@@ -24,7 +24,9 @@ export function GraficoMensal({ dados, comLucro }: { dados: { mes: string; fatur
         <XAxis dataKey="mes" {...eixo} fontSize={12} />
         <YAxis tickFormatter={k} {...eixo} width={50} />
         <Tooltip {...tooltip} />
-        <Bar dataKey="faturamento" name="Faturamento" fill={AZUL} radius={[6, 6, 6, 6]} maxBarSize={34} />
+        <Bar dataKey="dayUse" name="Day use" stackId="f" fill={AZUL} maxBarSize={34} />
+        <Bar dataKey="bar" name="Bar e restaurante" stackId="f" fill={AZUL_CLARO} maxBarSize={34} />
+        <Bar dataKey="outras" name="Outras receitas" stackId="f" fill="#d7e6ff" radius={[6, 6, 0, 0]} maxBarSize={34} />
         <Bar dataKey="despesas" name="Despesas" fill={CINZA} radius={[6, 6, 6, 6]} maxBarSize={34} />
         {comLucro && <Line dataKey="lucro" name="Lucro" stroke={PRETO} strokeWidth={2.5} dot={{ r: 3.5, fill: "#fff", strokeWidth: 2.5 }} />}
       </ComposedChart>
@@ -56,7 +58,7 @@ export function GraficoDiario({ dados }: { dados: { dia: string; dayUse: number;
         <XAxis dataKey="dia" {...eixo} interval="preserveStartEnd" />
         <Tooltip {...tooltip} />
         <Bar dataKey="dayUse" name="Day use" stackId="a" fill={AZUL} maxBarSize={22} />
-        <Bar dataKey="cozinhaBar" name="Cozinha/bar" stackId="a" fill={AZUL_CLARO} radius={[5, 5, 0, 0]} maxBarSize={22} />
+        <Bar dataKey="cozinhaBar" name="Bar e restaurante" stackId="a" fill={AZUL_CLARO} radius={[5, 5, 0, 0]} maxBarSize={22} />
       </BarChart>
     </ResponsiveContainer>
   );

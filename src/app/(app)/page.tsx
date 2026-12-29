@@ -10,7 +10,7 @@ import { resumoSaldo } from "@/lib/saldo";
 
 export const metadata = { title: "Painel" };
 
-type Resumo = { competencia: string; faturamento_liquido: number; despesas_total: number; lucro: number };
+type Resumo = { competencia: string; day_use: number; cozinha_bar: number; taxa_servico: number; outras_receitas: number; faturamento_liquido: number; despesas_total: number; lucro: number };
 type Dia = { data: string; day_use: number; cozinha_bar: number; taxa_servico: number; observacao: string | null };
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -26,7 +26,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const inicioSemana = diasAtrasISO(120);
   const folhaMeses = mesesDaFolha(per);
   const [{ data: r }, { data: d }, { data: rec }, { data: desp }, { data: fol }, { data: abertas }] = await Promise.all([
-    supabase.from("v_resumo_mensal").select("competencia, faturamento_liquido, despesas_total, lucro").order("competencia"),
+    supabase.from("v_resumo_mensal").select("competencia, day_use, cozinha_bar, taxa_servico, outras_receitas, faturamento_liquido, despesas_total, lucro").order("competencia"),
     supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).gte("data", [inicioSemana, per.de].sort()[0]).order("data"),
     supabase.from("outras_receitas").select("valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate),
     supabase.from("despesas").select("tipo, valor, pago_em").is("excluido_em", null).or(filtroDespesas(per)),
@@ -72,7 +72,14 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   }
   const dadosSemana = [1, 2, 3, 4, 5, 6, 0].map((i) => ({ dia: DIAS_SEMANA[i], media: porSemana[i].dias ? Math.round(porSemana[i].soma / porSemana[i].dias) : 0, dias: porSemana[i].dias }));
   const dadosDiario = doPeriodo.map((x) => ({ dia: x.data.slice(8), dayUse: n(x.day_use), cozinhaBar: n(x.cozinha_bar) - n(x.taxa_servico) }));
-  const dadosMensal = resumos.map((x) => ({ mes: mesCurto(x.competencia), faturamento: n(x.faturamento_liquido), despesas: n(x.despesas_total), lucro: n(x.lucro) }));
+  const dadosMensal = resumos.map((x) => ({
+    mes: mesCurto(x.competencia),
+    dayUse: n(x.day_use),
+    bar: n(x.cozinha_bar) - n(x.taxa_servico),
+    outras: n(x.outras_receitas),
+    despesas: n(x.despesas_total),
+    lucro: n(x.lucro),
+  }));
 
   // ---------- o que precisa de atenção (só o que pede ação)
   const atencao: React.ReactNode[] = [];
@@ -103,6 +110,21 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
           <p className="mt-2 text-sm text-agua-900/50">
             {diasAbertos} {diasAbertos === 1 ? "dia aberto" : "dias abertos"} · média de {brlCurto(mediaDia)} por dia
           </p>
+          <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+            {[
+              ["Day use", dayUse, "bg-agua-600"],
+              ["Bar e restaurante", bar, "bg-[#a9cbff]"],
+              ["Outras receitas", outras, "bg-areia-200"],
+            ].map(([rotulo, valor, cor]) => (
+              <div key={rotulo as string} className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-black/5">
+                <p className="flex items-start gap-1.5 text-[11px] font-medium leading-tight text-agua-900/55">
+                  <span className={`mt-[3px] inline-block h-2 w-2 shrink-0 rounded-full ${cor}`} />{rotulo as string}
+                </p>
+                <p className="num mt-0.5 font-semibold">{brlCurto(valor as number)}</p>
+                <p className="text-[11px] text-agua-900/45">{fat ? Math.round(((valor as number) / fat) * 100) : 0}%</p>
+              </div>
+            ))}
+          </div>
           <div className="mt-3">
             {dadosDiario.length ? <GraficoDiario dados={dadosDiario} /> : <p className="py-12 text-center text-sm text-agua-900/40">Sem lançamentos no período.</p>}
           </div>
@@ -205,7 +227,17 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
                 <p className="mt-2 text-sm text-agua-900/55">
                   Previsto pelo sistema, a partir do saldo de {saldo.ultima.data.slice(8)}/{saldo.ultima.data.slice(5, 7)} ({brlCurto(saldo.ultima.total)}).
                 </p>
-                {saldo.conferencias[0]?.anterior && Math.abs(saldo.conferencias[0].anterior.diferenca) >= 1 && (
+                <ul className="mt-3 space-y-1 text-sm">
+                  {saldo.porConta.map(({ conta, valor, data }) => (
+                    <li key={conta.id} className="flex justify-between gap-2">
+                      <span className="truncate text-agua-900/60">{conta.nome}</span>
+                      {valor === null ? <span className="text-xs text-sol-500">não informado</span> : (
+                        <span className="num font-medium">{brlCurto(valor)}{data !== saldo.ultima!.data && <span className="text-[11px] text-agua-900/40"> ({data!.slice(8)}/{data!.slice(5, 7)})</span>}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {saldo.conferencias[0]?.anterior && !saldo.conferencias[0].anterior.incompleta && Math.abs(saldo.conferencias[0].anterior.diferenca) >= 1 && (
                   <p className="mt-2 text-sm">
                     Na última conferência faltou bater{" "}
                     <b className={`num ${saldo.conferencias[0].anterior.diferenca < 0 ? "text-coral-600" : ""}`}>{brl(Math.abs(saldo.conferencias[0].anterior.diferenca))}</b>.
@@ -240,8 +272,10 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
         <section className="cartao p-6 lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold">Mês a mês</h2>
-            <p className="flex items-center gap-4 text-xs text-agua-900/55">
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-agua-600" />Faturamento</span>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-agua-900/55">
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-agua-600" />Day use</span>
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#a9cbff]" />Bar e restaurante</span>
+              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#d7e6ff]" />Outras</span>
               <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#d2d2d7]" />Despesas</span>
               {veFolha && <span className="flex items-center gap-1.5"><i className="h-0.5 w-3 rounded-full bg-agua-900" />Lucro</span>}
             </p>
