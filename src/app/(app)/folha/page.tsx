@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
-import { brl, mesDaUrl } from "@/lib/formato";
+import { brl, dataBR, mesDaUrl, mesLongo } from "@/lib/formato";
+import { mesAnterior, trabalhaNoMes } from "@/lib/equipe";
 import { Aviso, BotaoExportar, SeletorMes, Titulo, Vazio } from "@/components/ui";
 import { BotaoAcao, BotaoRemover, Formulario } from "@/components/formularios";
 import { gerarFolha, pagarFolhaDoMes, removerLancamento, salvarFuncionario, salvarLancamento } from "./actions";
 
 export const metadata = { title: "Funcionários e folha" };
 
-type Func = { id: number; nome: string; setor: string | null; funcao: string | null; salario_base: number | null; ativo: boolean };
+type Func = { id: number; nome: string; setor: string | null; funcao: string | null; salario_base: number | null; ativo: boolean; data_admissao: string | null; data_saida: string | null };
 type Lanc = { id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number; pago_em: string | null };
 
 export default async function Folha({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -18,13 +19,18 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   const admin = s.papel === "admin";
 
   const supabase = await criarCliente();
-  const [{ data: f }, { data: l }] = await Promise.all([
-    supabase.from("funcionarios").select("id, nome, setor, funcao, salario_base, ativo").is("excluido_em", null).order("ativo", { ascending: false }).order("nome"),
+  const anterior = mesAnterior(mes);
+  const [{ data: f }, { data: l }, { count: nAnterior }] = await Promise.all([
+    supabase.from("funcionarios").select("id, nome, setor, funcao, salario_base, ativo, data_admissao, data_saida").is("excluido_em", null).order("ativo", { ascending: false }).order("nome"),
     supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros, pago_em").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
+    supabase.from("folha").select("id", { count: "exact", head: true }).eq("competencia", `${anterior}-01`).is("excluido_em", null),
   ]);
   const funcionarios = (f ?? []) as Func[];
   const nome = new Map(funcionarios.map((x) => [x.id, x.nome]));
-  const ativoDe = new Map(funcionarios.map((x) => [x.id, x.ativo]));
+  const pessoa = new Map(funcionarios.map((x) => [x.id, x]));
+  // Quem trabalhou NESTE mês (pelas datas de admissão e saída), não quem está ativo hoje.
+  const doMes = (id: number) => { const p = pessoa.get(id); return p ? trabalhaNoMes(p, mes) : true; };
+  const saiuNoMes = (id: number) => { const p = pessoa.get(id); return p?.data_saida?.startsWith(mes) ? p.data_saida : null; };
   // Em ordem de nome, para conferir com a lista do banco/contador.
   const lancamentos = ((l ?? []) as Lanc[]).sort((a, b) => (nome.get(a.funcionario_id) ?? "").localeCompare(nome.get(b.funcionario_id) ?? "", "pt-BR") || a.id - b.id);
   const totalDe = (x: Lanc) => Number(x.salario) + Number(x.hora_extra) + Number(x.outros);
@@ -36,8 +42,9 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   };
   // Conferência com a equipe: quem está na folha mas saiu, e quem está ativo mas não está na folha.
   const naFolha = new Set(lancamentos.map((x) => x.funcionario_id));
-  const inativosNaFolha = [...new Set(lancamentos.filter((x) => ativoDe.get(x.funcionario_id) === false).map((x) => nome.get(x.funcionario_id)))];
-  const ativosForaDaFolha = funcionarios.filter((x) => x.ativo && !naFolha.has(x.id)).map((x) => x.nome);
+  const inativosNaFolha = [...new Set(lancamentos.filter((x) => !doMes(x.funcionario_id)).map((x) => nome.get(x.funcionario_id)))];
+  const ativosForaDaFolha = funcionarios.filter((x) => trabalhaNoMes(x, mes) && !naFolha.has(x.id)).map((x) => x.nome);
+  const equipeDoMes = funcionarios.filter((x) => trabalhaNoMes(x, mes));
   const editarLanc = p.editar ? lancamentos.find((x) => x.id === Number(p.editar)) : undefined;
   const editarFunc = p.funcionario ? funcionarios.find((x) => x.id === Number(p.funcionario)) : undefined;
   const ativos = funcionarios.filter((x) => x.ativo);
@@ -63,19 +70,22 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
           {lancamentos.length !== naFolha.size && <p className="mt-1 text-xs text-agua-900/55">{lancamentos.length} lançamentos (alguém tem mais de um)</p>}
         </div>
         <div className="cartao p-5">
-          <p className="text-sm font-medium text-agua-900/55">Funcionários ativos</p>
-          <p className="num mt-1 text-2xl font-semibold tracking-tight text-agua-900">{ativos.length}</p>
+          <p className="text-sm font-medium text-agua-900/55">Equipe em {mesLongo(mes).split(" ")[0]}</p>
+          <p className="num mt-1 text-2xl font-semibold tracking-tight text-agua-900">{equipeDoMes.length}</p>
+          <p className="mt-1 text-xs text-agua-900/55">{ativos.length} na equipe hoje</p>
         </div>
       </div>
 
       {admin && lancamentos.length === 0 && (
-        <form action={gerarFolha} className="mb-6">
-          <input type="hidden" name="mes" value={mes} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sol-400/40 bg-sol-400/10 px-4 py-3 text-sm">
-            <span>A folha deste mês está vazia.</span>
-            <button className="botao-sec">Gerar com os {ativos.length} ativos e o salário-base</button>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sol-400/40 bg-sol-400/10 px-4 py-3 text-sm">
+          <span>A folha de {mesLongo(mes)} está vazia. Entram só as {equipeDoMes.length} pessoas que trabalham neste mês.</span>
+          <div className="flex flex-wrap gap-2">
+            {(nAnterior ?? 0) > 0 && (
+              <BotaoAcao acao={gerarFolha} campos={{ mes, modo: "anterior" }} rotulo={`Copiar de ${mesLongo(anterior).split(" ")[0]}`} className="botao" />
+            )}
+            <BotaoAcao acao={gerarFolha} campos={{ mes, modo: "base" }} rotulo="Usar o salário-base" className="botao-sec" />
           </div>
-        </form>
+        </div>
       )}
 
       {admin && aPagar.length > 0 && (
@@ -88,8 +98,8 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
       {lancamentos.length > 0 && (inativosNaFolha.length > 0 || ativosForaDaFolha.length > 0) && (
         <div className="mb-6 rounded-2xl border border-sol-400/40 bg-sol-400/10 px-4 py-3 text-sm">
           <p className="font-medium">Confira antes de fechar a folha</p>
-          {inativosNaFolha.length > 0 && <p className="mt-1">Estão na folha, mas marcados como <b>inativos</b> na equipe: {inativosNaFolha.join(", ")}.</p>}
-          {ativosForaDaFolha.length > 0 && <p className="mt-1">Estão <b>ativos</b> na equipe, mas fora desta folha: {ativosForaDaFolha.join(", ")}.</p>}
+          {inativosNaFolha.length > 0 && <p className="mt-1">Estão na folha, mas <b>não trabalhavam neste mês</b> (inativos ou com saída antes dele): {inativosNaFolha.join(", ")}.</p>}
+          {ativosForaDaFolha.length > 0 && <p className="mt-1">Trabalharam neste mês, mas estão <b>fora desta folha</b>: {ativosForaDaFolha.join(", ")}.</p>}
         </div>
       )}
 
@@ -144,7 +154,8 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                       {x.descricao && <p className="truncate text-xs text-agua-900/55">{x.descricao}</p>}
                       <div className="mt-1 flex flex-wrap gap-1">
                         {!x.pago_em && <span className="rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}
-                        {ativoDe.get(x.funcionario_id) === false && <span className="rounded-full bg-coral-500/10 px-2 py-0.5 text-[11px] font-medium text-coral-600">inativo</span>}
+                        {!doMes(x.funcionario_id) && <span className="rounded-full bg-coral-500/10 px-2 py-0.5 text-[11px] font-medium text-coral-600">fora da equipe neste mês</span>}
+                        {saiuNoMes(x.funcionario_id) && <span className="rounded-full bg-areia-200 px-2 py-0.5 text-[11px] font-medium">saiu em {dataBR(saiuNoMes(x.funcionario_id)!).slice(0, 5)}</span>}
                       </div>
                     </div>
                     <p className="num shrink-0 font-semibold">{brl(totalDe(x))}</p>
@@ -192,7 +203,8 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                       <p className="flex flex-wrap items-center gap-1.5 font-medium">
                         {nome.get(x.funcionario_id)}
                         {!x.pago_em && <span className="rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}
-                        {ativoDe.get(x.funcionario_id) === false && <span className="rounded-full bg-coral-500/10 px-2 py-0.5 text-[11px] font-medium text-coral-600">inativo</span>}
+                        {!doMes(x.funcionario_id) && <span className="rounded-full bg-coral-500/10 px-2 py-0.5 text-[11px] font-medium text-coral-600">fora da equipe neste mês</span>}
+                        {saiuNoMes(x.funcionario_id) && <span className="rounded-full bg-areia-200 px-2 py-0.5 text-[11px] font-medium">saiu em {dataBR(saiuNoMes(x.funcionario_id)!).slice(0, 5)}</span>}
                       </p>
                       {x.descricao && <p className="truncate text-xs text-agua-900/55" title={x.descricao}>{x.descricao}</p>}
                     </td>
@@ -261,6 +273,17 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <label className="flex items-center gap-2 self-end pb-2 text-sm">
                     <input type="checkbox" name="ativo" defaultChecked={editarFunc?.ativo ?? true} className="h-4 w-4 accent-agua-600" /> Ativo
                   </label>
+                  <div>
+                    <label className="rotulo">Admissão</label>
+                    <input type="date" name="data_admissao" defaultValue={editarFunc?.data_admissao ?? ""} className="campo" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Saída (desligamento)</label>
+                    <input type="date" name="data_saida" defaultValue={editarFunc?.data_saida ?? ""} className="campo" />
+                  </div>
+                  <p className="text-xs text-agua-900/55 sm:col-span-2">
+                    Saída = último dia de trabalho. A pessoa continua nas folhas dos meses em que trabalhou e não entra nas próximas.
+                  </p>
                 </div>
               </Formulario>
               {editarFunc && <Link href={`/folha?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
@@ -274,6 +297,11 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <div className="min-w-0">
                     <p className="truncate font-medium">{x.nome}</p>
                     <p className="truncate text-xs text-agua-900/55">{[x.setor, x.funcao].filter(Boolean).join(" · ")}</p>
+                    {(x.data_admissao || x.data_saida) && (
+                      <p className={`text-[11px] ${x.data_saida ? "text-coral-600" : "text-agua-900/45"}`}>
+                        {x.data_admissao ? `desde ${dataBR(x.data_admissao)}` : ""}{x.data_admissao && x.data_saida ? " · " : ""}{x.data_saida ? `saiu em ${dataBR(x.data_saida)}` : ""}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="num text-sm">{x.salario_base ? brl(x.salario_base) : "—"}</span>
@@ -283,7 +311,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
               ))}
             </ul>
           </div>
-          <div className="lg:col-span-2"><Aviso>Funcionário que saiu: desmarque &quot;Ativo&quot;. O histórico de folha dele continua guardado.</Aviso></div>
+          <div className="lg:col-span-2"><Aviso>Funcionário que saiu: em Editar, preencha a data de saída. Ele continua nas folhas dos meses em que trabalhou e não entra nas próximas. Nada do mês passado muda.</Aviso></div>
         </section>
       </div>
     </>

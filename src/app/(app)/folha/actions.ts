@@ -6,7 +6,8 @@ import { exigir } from "@/lib/auth";
 import { criarCliente } from "@/lib/supabase/server";
 import { hojeISO } from "@/lib/formato";
 import { paraDesfazer } from "@/lib/desfazer";
-import { dinheiro, erroAmigavel, id, primeiroErro, textoOpcional, type Resultado } from "@/lib/validacao";
+import { dataISO, dinheiro, erroAmigavel, id, primeiroErro, textoOpcional, type Resultado } from "@/lib/validacao";
+import { mesAnterior, trabalhaNoMes } from "@/lib/equipe";
 
 const mesValido = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido");
 
@@ -17,6 +18,10 @@ const esquemaFunc = z.object({
   funcao: textoOpcional(60),
   salario_base: dinheiro("Salário", { obrigatorio: false }),
   ativo: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+  data_admissao: z.preprocess((v) => (v ? v : null), dataISO("Admissão").nullable()),
+  data_saida: z.preprocess((v) => (v ? v : null), dataISO("Saída").nullable()),
+}).refine((d) => !d.data_saida || !d.data_admissao || d.data_saida >= d.data_admissao, {
+  message: "A data de saída não pode ser antes da admissão.", path: ["data_saida"],
 });
 
 export async function salvarFuncionario(_: Resultado, form: FormData): Promise<Resultado> {
@@ -26,6 +31,8 @@ export async function salvarFuncionario(_: Resultado, form: FormData): Promise<R
   const d = esquemaFunc.safeParse(bruto);
   if (!d.success) return { ok: false, mensagem: primeiroErro(d.error) };
   const { id: registro, ...valores } = d.data;
+  // Com data de saída, a pessoa sai da equipe atual (o histórico dos meses em que trabalhou continua igual).
+  if (valores.data_saida) valores.ativo = false;
   const supabase = await criarCliente();
   const { data: gravado, error } = registro
     ? await supabase.from("funcionarios").update(valores).eq("id", registro).select("id")
@@ -95,22 +102,40 @@ export async function pagarFolhaDoMes(form: FormData) {
 }
 
 /** Cria a folha do mês com todos os funcionários ativos e seu salário-base (dá pra ajustar depois). */
+/**
+ * Monta a folha de um mês vazio, só com quem trabalhou naquele mês (pelas datas de admissão e saída).
+ * modo "anterior": copia o salário de cada linha do mês anterior (hora extra e outros começam zerados).
+ * modo "base": usa o salário-base cadastrado na equipe.
+ * Quem entrou depois e não estava no mês anterior entra pelo salário-base.
+ */
 export async function gerarFolha(form: FormData) {
   await exigir("admin");
   const mes = mesValido.parse(form.get("mes"));
+  const modo = form.get("modo") === "base" ? "base" : "anterior";
   const supabase = await criarCliente();
   const { count } = await supabase.from("folha").select("id", { count: "exact", head: true }).eq("competencia", `${mes}-01`).is("excluido_em", null);
-  if ((count ?? 0) > 0) return;
-  const { data: ativos } = await supabase.from("funcionarios").select("id, setor, funcao, salario_base").eq("ativo", true).is("excluido_em", null);
-  const linhas = (ativos ?? [])
-    .filter((f) => Number(f.salario_base) > 0)
-    .map((f) => ({
-      competencia: `${mes}-01`,
-      funcionario_id: f.id,
-      descricao: [f.setor, f.funcao].filter(Boolean).join(" · ") || null,
-      salario: f.salario_base,
-    }));
-  if (linhas.length) await supabase.from("folha").insert(linhas); // entram como "a pagar"
+  if ((count ?? 0) > 0) return { mensagem: "Esta folha já tem lançamentos." };
+
+  const { data: equipe } = await supabase.from("funcionarios").select("id, setor, funcao, salario_base, ativo, data_admissao, data_saida").is("excluido_em", null);
+  const doMes = (equipe ?? []).filter((f) => trabalhaNoMes(f, mes));
+  const linhas: { competencia: string; funcionario_id: number; descricao: string | null; salario: number }[] = [];
+  const comLinhaAnterior = new Set<number>();
+  if (modo === "anterior") {
+    const { data: ant } = await supabase.from("folha").select("funcionario_id, descricao, salario").eq("competencia", `${mesAnterior(mes)}-01`).is("excluido_em", null).order("id");
+    for (const l of ant ?? []) {
+      if (!doMes.some((f) => f.id === l.funcionario_id)) continue; // saiu: não entra no mês novo
+      linhas.push({ competencia: `${mes}-01`, funcionario_id: l.funcionario_id, descricao: l.descricao, salario: Number(l.salario) });
+      comLinhaAnterior.add(l.funcionario_id);
+    }
+  }
+  for (const f of doMes) {
+    if (comLinhaAnterior.has(f.id) || !(Number(f.salario_base) > 0)) continue;
+    linhas.push({ competencia: `${mes}-01`, funcionario_id: f.id, descricao: [f.setor, f.funcao].filter(Boolean).join(" · ") || null, salario: Number(f.salario_base) });
+  }
+  if (!linhas.length) return { mensagem: "Ninguém para lançar neste mês." };
+  const { data: g, error } = await supabase.from("folha").insert(linhas).select("id"); // entram como "a pagar"
   revalidatePath("/folha");
   revalidatePath("/");
+  if (error) return { mensagem: "Não foi possível montar a folha." };
+  return { mensagem: `Folha montada com ${linhas.length} lançamentos. Confira os valores.`, desfazer: await paraDesfazer(supabase, "folha", (g ?? []).map((x) => x.id)) };
 }
