@@ -54,7 +54,7 @@ export async function resumoSaldo(supabase: SupabaseClient): Promise<ResumoSaldo
     supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico").is("excluido_em", null).gt("data", desde),
     supabase.from("outras_receitas").select("data, valor").is("excluido_em", null).gt("data", desde),
     supabase.from("despesas").select("pago_em, valor").is("excluido_em", null).gt("pago_em", desde),
-    supabase.from("folha").select("pago_em, salario, hora_extra, outros").is("excluido_em", null).gt("pago_em", desde),
+    supabase.from("folha").select("pago_em, total").is("excluido_em", null).gt("pago_em", desde),
   ]);
   const entradas = [
     ...(f ?? []).map((x) => ({ dia: x.data as string, v: n(x.day_use) + n(x.cozinha_bar) - n(x.taxa_servico) })),
@@ -62,7 +62,7 @@ export async function resumoSaldo(supabase: SupabaseClient): Promise<ResumoSaldo
   ];
   const saidas = [
     ...(d ?? []).map((x) => ({ dia: x.pago_em as string, v: n(x.valor) })),
-    ...(fo ?? []).map((x) => ({ dia: x.pago_em as string, v: n(x.salario) + n(x.hora_extra) + n(x.outros) })),
+    ...(fo ?? []).map((x) => ({ dia: x.pago_em as string, v: n(x.total) })),
   ];
   const entre = (l: { dia: string; v: number }[], de: string, ate: string) => l.filter((x) => x.dia > de && x.dia <= ate).reduce((a, x) => a + x.v, 0);
 

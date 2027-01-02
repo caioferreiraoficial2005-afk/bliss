@@ -44,7 +44,7 @@ export async function GET(req: Request) {
     supabase.from("outras_receitas").select("data, tipo, descricao, valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate).order("data"),
     supabase.from("despesas").select("competencia, data, tipo, categoria, fornecedor, descricao, setor, valor, numero_nota, chave_nfe, vencimento, pago_em, codigo_barras").is("excluido_em", null).or(filtroDespesas(per)).order("competencia").order("categoria"),
     veFolha
-      ? supabase.from("folha").select("competencia, funcionario_id, descricao, salario, hora_extra, outros, pago_em").is("excluido_em", null).gte("competencia", fm.de).lte("competencia", fm.ate).order("competencia")
+      ? supabase.from("folha").select("competencia, funcionario_id, descricao, salario, hora_extra, outros, diarias, desconto_alimentacao, desconto_outros, observacao, total, pago_em").is("excluido_em", null).gte("competencia", fm.de).lte("competencia", fm.ate).order("competencia")
       : Promise.resolve({ data: [] as never[] }),
     veFolha ? supabase.from("funcionarios").select("id, nome") : Promise.resolve({ data: [] as never[] }),
   ]);
@@ -62,7 +62,7 @@ export async function GET(req: Request) {
   const compras = E.filter((x) => x.tipo === "variavel").reduce((a, x) => a + n(x.valor), 0);
   const fixas = E.filter((x) => x.tipo === "fixa").reduce((a, x) => a + n(x.valor), 0);
   const invest = E.filter((x) => x.tipo === "investimento").reduce((a, x) => a + n(x.valor), 0);
-  const totalFolha = F.reduce((a, x) => a + n(x.salario) + n(x.hora_extra) + n(x.outros), 0);
+  const totalFolha = F.reduce((a, x) => a + n(x.total), 0);
   const fat = dayUse + bar + outras;
 
   const resumo: Celula[][] = [
@@ -123,11 +123,20 @@ export async function GET(req: Request) {
       ? [{
           sheet: "Folha",
           stickyRowsCount: 1,
-          columns: [{ width: 10 }, { width: 30 }, { width: 40 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 11 }],
+          columns: [{ width: 10 }, { width: 30 }, { width: 34 }, { width: 13 }, { width: 12 }, { width: 13 }, { width: 11 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 11 }, { width: 40 }],
           data: [
-            cabecalho("Mês", "Funcionário", "Descrição", "Salário", "Hora extra", "Outros", "Total", "Situação"),
-            ...F.map((x): Celula[] => [txt(mes(x.competencia)), txt(nomes.get(x.funcionario_id)), txt(x.descricao), dinheiro(x.salario), dinheiro(x.hora_extra), dinheiro(x.outros), dinheiro(n(x.salario) + n(x.hora_extra) + n(x.outros)), txt(x.pago_em ? "Paga" : "A pagar")]),
-            [{ value: "Total", fontWeight: "bold" as const }, null, null, null, null, null, dinheiro(totalFolha, true), null] as Celula[],
+            cabecalho("Mês", "Funcionário", "Descrição", "Salário", "Hora extra", "Gratificação", "Diárias", "Desc. alimentação", "Desc. diversos", "Valor a pagar", "Situação", "Motivo"),
+            ...F.map((x): Celula[] => [
+              txt(mes(x.competencia)), txt(nomes.get(x.funcionario_id)), txt(x.descricao), dinheiro(x.salario), dinheiro(x.hora_extra), dinheiro(x.outros),
+              dinheiro(x.diarias), dinheiro(x.desconto_alimentacao), dinheiro(x.desconto_outros), dinheiro(x.total), txt(x.pago_em ? "Paga" : "A pagar"), txt(x.observacao),
+            ]),
+            [
+              { value: "Total", fontWeight: "bold" as const }, null, null,
+              dinheiro(F.reduce((a, x) => a + n(x.salario), 0), true), dinheiro(F.reduce((a, x) => a + n(x.hora_extra), 0), true),
+              dinheiro(F.reduce((a, x) => a + n(x.outros), 0), true), dinheiro(F.reduce((a, x) => a + n(x.diarias), 0), true),
+              dinheiro(F.reduce((a, x) => a + n(x.desconto_alimentacao), 0), true), dinheiro(F.reduce((a, x) => a + n(x.desconto_outros), 0), true),
+              dinheiro(totalFolha, true), null, null,
+            ] as Celula[],
           ],
         }]
       : []),

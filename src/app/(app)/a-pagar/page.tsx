@@ -15,7 +15,7 @@ type Conta = {
   id: number; competencia: string; tipo: TipoDespesa; categoria: string; fornecedor: string | null;
   descricao: string | null; valor: number; vencimento: string | null; codigo_barras: string | null; anexo_path: string | null;
 };
-type LinhaFolha = { competencia: string; salario: number; hora_extra: number; outros: number };
+type LinhaFolha = { competencia: string; total: number };
 
 export default async function APagar() {
   const s = await exigir("admin", "gerente", "contador");
@@ -32,7 +32,7 @@ export default async function APagar() {
       .order("vencimento", { nullsFirst: false })
       .order("competencia"),
     veFolha
-      ? supabase.from("folha").select("competencia, salario, hora_extra, outros").is("excluido_em", null).is("pago_em", null)
+      ? supabase.from("folha").select("competencia, total").is("excluido_em", null).is("pago_em", null)
       : Promise.resolve({ data: [] as LinhaFolha[] }),
     supabase.from("despesas").select("categoria").is("excluido_em", null).limit(1000),
   ]);
@@ -43,7 +43,7 @@ export default async function APagar() {
     ((f ?? []) as LinhaFolha[]).reduce<Record<string, { total: number; pessoas: number }>>((a, x) => {
       const k = x.competencia.slice(0, 7);
       a[k] ??= { total: 0, pessoas: 0 };
-      a[k].total += Number(x.salario) + Number(x.hora_extra) + Number(x.outros);
+      a[k].total += Number(x.total);
       a[k].pessoas += 1;
       return a;
     }, {}),

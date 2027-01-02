@@ -30,7 +30,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
     supabase.from("faturamento_diario").select("data, day_use, cozinha_bar, taxa_servico, observacao").is("excluido_em", null).gte("data", [inicioSemana, per.de].sort()[0]).order("data"),
     supabase.from("outras_receitas").select("valor").is("excluido_em", null).gte("data", per.de).lte("data", per.ate),
     supabase.from("despesas").select("tipo, valor, pago_em").is("excluido_em", null).or(filtroDespesas(per)),
-    supabase.from("folha").select("salario, hora_extra, outros, pago_em").is("excluido_em", null).gte("competencia", folhaMeses.de).lte("competencia", folhaMeses.ate),
+    supabase.from("folha").select("total, pago_em").is("excluido_em", null).gte("competencia", folhaMeses.de).lte("competencia", folhaMeses.ate),
     supabase.from("despesas").select("valor, vencimento").is("excluido_em", null).is("pago_em", null).not("vencimento", "is", null),
   ]);
   const saldo = veFolha ? await resumoSaldo(supabase) : null;
@@ -43,20 +43,21 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const bar = soma(doPeriodo, (x) => n(x.cozinha_bar) - n(x.taxa_servico));
   const outras = soma(rec, (x) => x.valor);
   const fat = dayUse + bar + outras;
-  const folha = soma(fol, (x) => n(x.salario) + n(x.hora_extra) + n(x.outros));
+  const folha = soma(fol, (x) => n(x.total));
   const compras = soma((desp ?? []).filter((x) => x.tipo === "variavel"), (x) => x.valor);
   const fixas = soma((desp ?? []).filter((x) => x.tipo === "fixa"), (x) => x.valor);
   const investimentos = soma((desp ?? []).filter((x) => x.tipo === "investimento"), (x) => x.valor);
   const despesas = folha + compras + fixas;
   const lucro = fat - despesas;
   // O que ainda não saiu do caixa (folha e contas marcadas "a pagar")
-  const folhaAPagar = soma((fol ?? []).filter((x) => !x.pago_em), (x) => n(x.salario) + n(x.hora_extra) + n(x.outros));
+  const folhaAPagar = soma((fol ?? []).filter((x) => !x.pago_em), (x) => n(x.total));
   const despAPagar = soma((desp ?? []).filter((x) => !x.pago_em && x.tipo !== "investimento"), (x) => x.valor);
   const aPagar = (veFolha ? folhaAPagar : 0) + despAPagar;
   const pago = despesas - (veFolha ? folhaAPagar : 0) - despAPagar;
   const ateAgora = fat - pago;
   const diasAbertos = doPeriodo.filter((x) => n(x.day_use) + n(x.cozinha_bar) > 0).length;
-  const mediaDia = diasAbertos ? (dayUse + bar) / diasAbertos : 0;
+  // Média por dia aberto de TODO o faturamento (day use + bar e restaurante + outras receitas).
+  const mediaDia = diasAbertos ? fat / diasAbertos : 0;
   const margem = fat > 0 ? 1 - compras / fat : 0;
   const equilibrio = margem > 0 && folha + fixas > 0 ? (folha + fixas) / margem : null;
   const anterior = per.modo === "mes" ? resumos.find((x) => x.competencia.slice(0, 7) === somarMeses(per.mes, -1)) : undefined;

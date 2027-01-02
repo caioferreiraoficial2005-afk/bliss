@@ -50,8 +50,14 @@ const esquemaLanc = z.object({
   descricao: textoOpcional(120),
   salario: dinheiro("Salário"),
   hora_extra: dinheiro("Hora extra", { obrigatorio: false }),
-  outros: dinheiro("Outros", { obrigatorio: false }),
+  outros: dinheiro("Gratificação", { obrigatorio: false }),
+  diarias: dinheiro("Diárias", { obrigatorio: false }),
+  desconto_alimentacao: dinheiro("Desconto de alimentação", { obrigatorio: false }),
+  desconto_outros: dinheiro("Descontos diversos", { obrigatorio: false }),
+  observacao: textoOpcional(300),
   paga: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+}).refine((d) => d.salario + d.hora_extra + d.outros + d.diarias - d.desconto_alimentacao - d.desconto_outros >= 0, {
+  message: "Os descontos estão maiores que o valor a receber.", path: ["desconto_outros"],
 });
 
 export async function salvarLancamento(_: Resultado, form: FormData): Promise<Resultado> {

@@ -10,7 +10,10 @@ import { gerarFolha, pagarFolhaDoMes, removerLancamento, salvarFuncionario, salv
 export const metadata = { title: "Funcionários e folha" };
 
 type Func = { id: number; nome: string; setor: string | null; funcao: string | null; salario_base: number | null; ativo: boolean; data_admissao: string | null; data_saida: string | null };
-type Lanc = { id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number; pago_em: string | null };
+type Lanc = {
+  id: number; funcionario_id: number; descricao: string | null; salario: number; hora_extra: number; outros: number;
+  diarias: number; desconto_alimentacao: number; desconto_outros: number; observacao: string | null; total: number; pago_em: string | null;
+};
 
 export default async function Folha({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await exigir("admin", "contador");
@@ -22,7 +25,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   const anterior = mesAnterior(mes);
   const [{ data: f }, { data: l }, { count: nAnterior }] = await Promise.all([
     supabase.from("funcionarios").select("id, nome, setor, funcao, salario_base, ativo, data_admissao, data_saida").is("excluido_em", null).order("ativo", { ascending: false }).order("nome"),
-    supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros, pago_em").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
+    supabase.from("folha").select("id, funcionario_id, descricao, salario, hora_extra, outros, diarias, desconto_alimentacao, desconto_outros, observacao, total, pago_em").eq("competencia", `${mes}-01`).is("excluido_em", null).order("id"),
     supabase.from("folha").select("id", { count: "exact", head: true }).eq("competencia", `${anterior}-01`).is("excluido_em", null),
   ]);
   const funcionarios = (f ?? []) as Func[];
@@ -33,13 +36,16 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
   const saiuNoMes = (id: number) => { const p = pessoa.get(id); return p?.data_saida?.startsWith(mes) ? p.data_saida : null; };
   // Em ordem de nome, para conferir com a lista do banco/contador.
   const lancamentos = ((l ?? []) as Lanc[]).sort((a, b) => (nome.get(a.funcionario_id) ?? "").localeCompare(nome.get(b.funcionario_id) ?? "", "pt-BR") || a.id - b.id);
-  const totalDe = (x: Lanc) => Number(x.salario) + Number(x.hora_extra) + Number(x.outros);
+  // Valor a pagar de cada linha: calculado pelo banco (salário + hora extra + gratificação + diárias − descontos).
+  const totalDe = (x: Lanc) => Number(x.total);
+  const descontosDe = (x: Lanc) => Number(x.desconto_alimentacao) + Number(x.desconto_outros);
   const total = lancamentos.reduce((a, x) => a + totalDe(x), 0);
+  const somar = (c: keyof Lanc) => lancamentos.reduce((a, x) => a + Number(x[c] ?? 0), 0);
   const soma = {
-    salario: lancamentos.reduce((a, x) => a + Number(x.salario), 0),
-    hora_extra: lancamentos.reduce((a, x) => a + Number(x.hora_extra), 0),
-    outros: lancamentos.reduce((a, x) => a + Number(x.outros), 0),
+    salario: somar("salario"), hora_extra: somar("hora_extra"), outros: somar("outros"), diarias: somar("diarias"),
+    desconto_alimentacao: somar("desconto_alimentacao"), desconto_outros: somar("desconto_outros"),
   };
+  const temHoraExtra = soma.hora_extra > 0;
   // Conferência com a equipe: quem está na folha mas saiu, e quem está ativo mas não está na folha.
   const naFolha = new Set(lancamentos.map((x) => x.funcionario_id));
   const inativosNaFolha = [...new Set(lancamentos.filter((x) => !doMes(x.funcionario_id)).map((x) => nome.get(x.funcionario_id)))];
@@ -106,12 +112,12 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
       <div className="grid gap-6">
         <section className="space-y-6">
           {admin && (
-            <div className="cartao p-5">
-              <h2 className="mb-3 font-semibold text-agua-900">{editarLanc ? "Editar lançamento" : "Lançar na folha"}</h2>
+            <div id="lancar" className="cartao scroll-mt-24 p-5">
+              <h2 className="mb-3 font-semibold text-agua-900">{editarLanc ? `Editar lançamento de ${nome.get(editarLanc.funcionario_id)}` : "Lançar na folha"}</h2>
               <Formulario acao={salvarLancamento} chave={editarLanc ? JSON.stringify(editarLanc) : "novo"} limparAoSalvar={!editarLanc}>
                 {editarLanc && <input type="hidden" name="id" value={editarLanc.id} />}
                 <input type="hidden" name="competencia" value={mes} />
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="sm:col-span-2 lg:col-span-1">
                     <label className="rotulo">Funcionário</label>
                     <select name="funcionario_id" required defaultValue={editarLanc?.funcionario_id ?? ""} className="campo">
@@ -124,20 +130,36 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                     <input name="salario" inputMode="decimal" required defaultValue={editarLanc?.salario ?? ""} className="campo num" />
                   </div>
                   <div>
+                    <label className="rotulo">Gratificação / bônus (R$)</label>
+                    <input name="outros" inputMode="decimal" defaultValue={editarLanc?.outros || ""} className="campo num" />
+                  </div>
+                  <div>
+                    <label className="rotulo">Diárias (R$)</label>
+                    <input name="diarias" inputMode="decimal" defaultValue={editarLanc?.diarias || ""} className="campo num" />
+                  </div>
+                  <div>
                     <label className="rotulo">Hora extra (R$)</label>
                     <input name="hora_extra" inputMode="decimal" defaultValue={editarLanc?.hora_extra || ""} className="campo num" />
                   </div>
                   <div>
-                    <label className="rotulo">Outros (R$)</label>
-                    <input name="outros" inputMode="decimal" defaultValue={editarLanc?.outros || ""} placeholder="gratificação…" className="campo num" />
+                    <label className="rotulo">Descontos diversos (R$)</label>
+                    <input name="desconto_outros" inputMode="decimal" defaultValue={editarLanc?.desconto_outros || ""} className="campo num" />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className="rotulo">Descrição</label>
-                    <input name="descricao" maxLength={120} defaultValue={editarLanc?.descricao ?? ""} className="campo" />
+                  <div>
+                    <label className="rotulo">Desconto alimentação (R$)</label>
+                    <input name="desconto_alimentacao" inputMode="decimal" defaultValue={editarLanc?.desconto_alimentacao || ""} className="campo num" />
                   </div>
                   <label className="flex items-center gap-2 self-end pb-3 text-sm">
                     <input type="checkbox" name="paga" defaultChecked={Boolean(editarLanc?.pago_em)} className="h-4 w-4 accent-agua-600" /> Já foi paga
                   </label>
+                  <div className="sm:col-span-2">
+                    <label className="rotulo">Motivo da gratificação ou do desconto</label>
+                    <input name="observacao" maxLength={300} defaultValue={editarLanc?.observacao ?? ""} placeholder="ex.: vale de R$ 150 em 12/12; bônus pelo evento do dia 20" className="campo" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="rotulo">Descrição (setor · função)</label>
+                    <input name="descricao" maxLength={120} defaultValue={editarLanc?.descricao ?? ""} className="campo" />
+                  </div>
                 </div>
               </Formulario>
               {editarLanc && (<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-4"><Link href={`/folha?mes=${mes}`} className="botao-sec">Cancelar edição</Link><BotaoRemover acao={removerLancamento} id={editarLanc.id} rotulo="Excluir este lançamento" /></div>)}
@@ -145,7 +167,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
           )}
 
           <div className="cartao overflow-x-auto">
-            <ul className="divide-y divide-black/5 md:hidden">
+            <ul className="divide-y divide-black/5 lg:hidden">
               {lancamentos.map((x) => (
                 <li key={x.id} className="px-5 py-4">
                   <div className="flex items-start justify-between gap-3">
@@ -160,14 +182,10 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                     </div>
                     <p className="num shrink-0 font-semibold">{brl(totalDe(x))}</p>
                   </div>
-                  {(Number(x.hora_extra) > 0 || Number(x.outros) > 0) && (
-                    <p className="num mt-1 text-xs text-agua-900/55">
-                      Salário {brl(x.salario)}{Number(x.hora_extra) > 0 ? ` · Hora extra ${brl(x.hora_extra)}` : ""}{Number(x.outros) > 0 ? ` · Outros ${brl(x.outros)}` : ""}
-                    </p>
-                  )}
+                  <Detalhe x={x} />
                   {admin && (
                     <div className="mt-3 flex items-center gap-2">
-                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&editar=${x.id}`}>Editar</Link>
+                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar</Link>
                       <BotaoRemover acao={removerLancamento} id={x.id} />
                     </div>
                   )}
@@ -182,24 +200,28 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <dl className="num mt-2 space-y-1 text-sm">
                     <div className="flex justify-between"><dt className="text-agua-900/60">Salários</dt><dd className="font-medium">{brl(soma.salario)}</dd></div>
                     {soma.hora_extra > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Horas extras</dt><dd className="font-medium">{brl(soma.hora_extra)}</dd></div>}
-                    {soma.outros > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Outros</dt><dd className="font-medium">{brl(soma.outros)}</dd></div>}
+                    {soma.outros > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Gratificações</dt><dd className="font-medium">{brl(soma.outros)}</dd></div>}
+                    {soma.diarias > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Diárias</dt><dd className="font-medium">{brl(soma.diarias)}</dd></div>}
+                    {soma.desconto_alimentacao > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Desc. alimentação</dt><dd className="font-medium text-coral-600">−{brl(soma.desconto_alimentacao)}</dd></div>}
+                    {soma.desconto_outros > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">Descontos diversos</dt><dd className="font-medium text-coral-600">−{brl(soma.desconto_outros)}</dd></div>}
                     {totalAPagar > 0 && totalAPagar < total && <div className="flex justify-between"><dt className="text-agua-900/60">Já pago</dt><dd className="font-medium">{brl(total - totalAPagar)}</dd></div>}
                     {totalAPagar > 0 && <div className="flex justify-between"><dt className="text-agua-900/60">A pagar</dt><dd className="font-medium text-sol-500">{brl(totalAPagar)}</dd></div>}
                   </dl>
                 </li>
               )}
             </ul>
-            <table className="tabela num hidden md:table">
+            <table className="tabela num hidden lg:table max-xl:[&_td]:px-2.5 max-xl:[&_th]:px-2.5">
               <thead>
                 <tr>
-                  <th>Funcionário</th><th className="text-right">Salário</th><th className="text-right">H. extra</th>
-                  <th className="text-right">Outros</th><th className="text-right">Total</th>{admin && <th className="w-px" />}
+                  <th>Funcionário</th><th className="text-right">Salário</th>{temHoraExtra && <th className="text-right">H. extra</th>}
+                  <th className="text-right">Gratificação</th><th className="text-right">Diárias</th><th className="text-right">Descontos</th>
+                  <th className="text-right">A pagar</th>{admin && <th className="w-px" />}
                 </tr>
               </thead>
               <tbody>
                 {lancamentos.map((x) => (
                   <tr key={x.id}>
-                    <td className="max-w-[220px]">
+                    <td className="max-w-[240px] max-xl:max-w-[180px]">
                       <p className="flex flex-wrap items-center gap-1.5 font-medium">
                         {nome.get(x.funcionario_id)}
                         {!x.pago_em && <span className="rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}
@@ -207,16 +229,21 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                         {saiuNoMes(x.funcionario_id) && <span className="rounded-full bg-areia-200 px-2 py-0.5 text-[11px] font-medium">saiu em {dataBR(saiuNoMes(x.funcionario_id)!).slice(0, 5)}</span>}
                       </p>
                       {x.descricao && <p className="truncate text-xs text-agua-900/55" title={x.descricao}>{x.descricao}</p>}
+                      {x.observacao && <p className="text-xs text-agua-600" title={x.observacao}>Motivo: {x.observacao}</p>}
                     </td>
                     <td className="text-right">{brl(x.salario)}</td>
-                    <td className="text-right">{Number(x.hora_extra) ? brl(x.hora_extra) : "—"}</td>
+                    {temHoraExtra && <td className="text-right">{Number(x.hora_extra) ? brl(x.hora_extra) : "—"}</td>}
                     <td className="text-right">{Number(x.outros) ? brl(x.outros) : "—"}</td>
+                    <td className="text-right">{Number(x.diarias) ? brl(x.diarias) : "—"}</td>
+                    <td className="text-right" title={descontosDe(x) ? `Alimentação ${brl(x.desconto_alimentacao)} · Diversos ${brl(x.desconto_outros)}` : undefined}>
+                      {descontosDe(x) ? <span className="text-coral-600">−{brl(descontosDe(x))}</span> : "—"}
+                    </td>
                     <td className="text-right font-semibold">{brl(totalDe(x))}</td>
                     {admin && (
                       <td className="whitespace-nowrap text-right">
                         <div className="flex justify-end gap-1">
-                          <Link className="botao-perigo !px-2 !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&editar=${x.id}`}>Editar</Link>
-                          <BotaoRemover acao={removerLancamento} id={x.id} />
+                          <Link className="botao-perigo !px-2 !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar</Link>
+                          <span className="max-xl:hidden"><BotaoRemover acao={removerLancamento} id={x.id} /></span>
                         </div>
                       </td>
                     )}
@@ -228,14 +255,16 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <tr className="font-semibold">
                     <td>Total ({lancamentos.length})</td>
                     <td className="text-right">{brl(soma.salario)}</td>
-                    <td className="text-right">{soma.hora_extra ? brl(soma.hora_extra) : "—"}</td>
+                    {temHoraExtra && <td className="text-right">{brl(soma.hora_extra)}</td>}
                     <td className="text-right">{soma.outros ? brl(soma.outros) : "—"}</td>
+                    <td className="text-right">{soma.diarias ? brl(soma.diarias) : "—"}</td>
+                    <td className="text-right">{soma.desconto_alimentacao + soma.desconto_outros ? <span className="text-coral-600">−{brl(soma.desconto_alimentacao + soma.desconto_outros)}</span> : "—"}</td>
                     <td className="text-right">{brl(total)}</td>
                     {admin && <td />}
                   </tr>
                   {totalAPagar > 0 && (
                     <tr className="text-sm">
-                      <td colSpan={4} className="text-right text-agua-900/60">{totalAPagar < total ? `Já pago ${brl(total - totalAPagar)} · ` : ""}A pagar</td>
+                      <td colSpan={temHoraExtra ? 6 : 5} className="text-right text-agua-900/60">{totalAPagar < total ? `Já pago ${brl(total - totalAPagar)} · ` : ""}Ainda a pagar</td>
                       <td className="text-right font-semibold text-sol-500">{brl(totalAPagar)}</td>
                       {admin && <td />}
                     </tr>
@@ -315,5 +344,23 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
         </section>
       </div>
     </>
+  );
+}
+
+/** Linha do celular: o que compõe o valor e o motivo. */
+function Detalhe({ x }: { x: { salario: number; hora_extra: number; outros: number; diarias: number; desconto_alimentacao: number; desconto_outros: number; observacao: string | null } }) {
+  const partes = [
+    Number(x.hora_extra) > 0 && `Hora extra ${brl(x.hora_extra)}`,
+    Number(x.outros) > 0 && `Gratificação ${brl(x.outros)}`,
+    Number(x.diarias) > 0 && `Diárias ${brl(x.diarias)}`,
+    Number(x.desconto_alimentacao) > 0 && `Desc. alimentação −${brl(x.desconto_alimentacao)}`,
+    Number(x.desconto_outros) > 0 && `Desc. diversos −${brl(x.desconto_outros)}`,
+  ].filter(Boolean);
+  if (!partes.length && !x.observacao) return null;
+  return (
+    <div className="mt-1 text-xs">
+      {partes.length > 0 && <p className="num text-agua-900/55">Salário {brl(x.salario)} · {partes.join(" · ")}</p>}
+      {x.observacao && <p className="text-agua-600">Motivo: {x.observacao}</p>}
+    </div>
   );
 }

@@ -31,6 +31,8 @@ const NOME_CAMPO: Record<string, string> = {
   numero_nota: "nº da nota", chave_nfe: "chave da nota", anexo_path: "arquivo", hora_extra: "hora extra",
   salario_base: "salário-base", funcionario_id: "funcionário", produto_id: "produto", quantidade: "quantidade",
   valor_unitario: "valor de cada", preco_venda: "preço de venda",
+  outros: "gratificação", diarias: "diárias", desconto_alimentacao: "desconto alimentação", desconto_outros: "descontos diversos",
+  data_admissao: "admissão", data_saida: "saída", total: "valor a pagar",
 };
 const DESFAZIVEL = new Set(["faturamento_diario", "outras_receitas", "despesas", "funcionarios", "folha", "saldos", "produtos", "estoque_movimentos"]);
 const IGNORAR = new Set(["criado_por", "criado_em", "atualizado_por", "atualizado_em", "excluido_em", "id"]);
