@@ -112,8 +112,14 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
       <div className="grid gap-6">
         <section className="space-y-6">
           {admin && (
-            <div id="lancar" className="cartao scroll-mt-24 p-5">
-              <h2 className="mb-3 font-semibold text-agua-900">{editarLanc ? `Editar lançamento de ${nome.get(editarLanc.funcionario_id)}` : "Lançar na folha"}</h2>
+            <div id="lancar" className={`cartao scroll-mt-6 p-5 ${editarLanc ? "ring-2 ring-agua-500" : ""}`}>
+              <h2 className={`font-semibold text-agua-900 ${editarLanc ? "" : "mb-3"}`}>{editarLanc ? `Editando os valores de ${nome.get(editarLanc.funcionario_id)} em ${mesLongo(mes).split(" ")[0]}` : "Lançar na folha"}</h2>
+              {editarLanc && (
+                <p className="mb-3 mt-0.5 text-xs text-agua-900/55">
+                  Aqui muda só este mês. Nome, função e datas ficam no cadastro:{" "}
+                  <Link href={`/folha?mes=${mes}&funcionario=${editarLanc.funcionario_id}#cadastro`} className="font-medium text-agua-600 underline">editar cadastro de {nome.get(editarLanc.funcionario_id)}</Link>
+                </p>
+              )}
               <Formulario acao={salvarLancamento} chave={editarLanc ? JSON.stringify(editarLanc) : "novo"} limparAoSalvar={!editarLanc}>
                 {editarLanc && <input type="hidden" name="id" value={editarLanc.id} />}
                 <input type="hidden" name="competencia" value={mes} />
@@ -185,7 +191,8 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <Detalhe x={x} />
                   {admin && (
                     <div className="mt-3 flex items-center gap-2">
-                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar</Link>
+                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar valores</Link>
+                      <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&funcionario=${x.funcionario_id}#cadastro`}>Cadastro</Link>
                       <BotaoRemover acao={removerLancamento} id={x.id} />
                     </div>
                   )}
@@ -223,7 +230,9 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   <tr key={x.id}>
                     <td className="max-w-[240px] max-xl:max-w-[180px]">
                       <p className="flex flex-wrap items-center gap-1.5 font-medium">
-                        {nome.get(x.funcionario_id)}
+                        {admin ? (
+                          <Link href={`/folha?mes=${mes}&funcionario=${x.funcionario_id}#cadastro`} title="Editar o cadastro (nome, função, datas)" className="hover:text-agua-600 hover:underline">{nome.get(x.funcionario_id)}</Link>
+                        ) : nome.get(x.funcionario_id)}
                         {!x.pago_em && <span className="rounded-full bg-sol-400/15 px-2 py-0.5 text-[11px] font-medium">A pagar</span>}
                         {!doMes(x.funcionario_id) && <span className="rounded-full bg-coral-500/10 px-2 py-0.5 text-[11px] font-medium text-coral-600">fora da equipe neste mês</span>}
                         {saiuNoMes(x.funcionario_id) && <span className="rounded-full bg-areia-200 px-2 py-0.5 text-[11px] font-medium">saiu em {dataBR(saiuNoMes(x.funcionario_id)!).slice(0, 5)}</span>}
@@ -242,7 +251,7 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                     {admin && (
                       <td className="whitespace-nowrap text-right">
                         <div className="flex justify-end gap-1">
-                          <Link className="botao-perigo !px-2 !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar</Link>
+                          <Link className="botao-perigo !px-2 !text-agua-600 hover:!bg-agua-50" href={`/folha?mes=${mes}&editar=${x.id}#lancar`}>Editar valores</Link>
                           <span className="max-xl:hidden"><BotaoRemover acao={removerLancamento} id={x.id} /></span>
                         </div>
                       </td>
@@ -278,14 +287,17 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
 
         <section className="grid gap-6 lg:grid-cols-2 lg:items-start">
           {admin && (
-            <div className="cartao p-5">
-              <h2 className="mb-3 font-semibold text-agua-900">{editarFunc ? `Editar ${editarFunc.nome}` : "Novo funcionário"}</h2>
+            <div id="cadastro" className={`cartao scroll-mt-6 p-5 ${editarFunc ? "ring-2 ring-agua-500" : ""}`}>
+              <h2 className="font-semibold text-agua-900">{editarFunc ? `Editando o cadastro de ${editarFunc.nome}` : "Cadastrar funcionário"}</h2>
+              <p className="mb-3 mt-0.5 text-xs text-agua-900/55">
+                {editarFunc ? "Mude o nome, a função, o salário-base ou as datas e toque em Salvar. Vale para todos os meses." : "Nome completo, função e salário-base de quem entra na equipe."}
+              </p>
               <Formulario acao={salvarFuncionario} chave={editarFunc ? JSON.stringify(editarFunc) : "novo"} limparAoSalvar={!editarFunc}>
                 {editarFunc && <input type="hidden" name="id" value={editarFunc.id} />}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className="rotulo">Nome</label>
-                    <input name="nome" required maxLength={120} defaultValue={editarFunc?.nome ?? ""} className="campo" />
+                    <label className="rotulo">Nome completo</label>
+                    <input name="nome" required maxLength={120} defaultValue={editarFunc?.nome ?? ""} autoFocus={Boolean(editarFunc)} className="campo" />
                   </div>
                   <div>
                     <label className="rotulo">Setor</label>
@@ -315,14 +327,15 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   </p>
                 </div>
               </Formulario>
-              {editarFunc && <Link href={`/folha?mes=${mes}`} className="mt-2 inline-block text-xs text-agua-600 underline">Cancelar edição</Link>}
+              {editarFunc && <Link href={`/folha?mes=${mes}#equipe`} className="botao-sec mt-3 inline-flex">Cancelar</Link>}
             </div>
           )}
-          <div className="cartao overflow-x-auto">
-            <h2 className="px-4 pt-4 font-semibold text-agua-900">Equipe</h2>
+          <div id="equipe" className="cartao scroll-mt-6 overflow-x-auto">
+            <h2 className="px-5 pt-4 font-semibold text-agua-900">Equipe</h2>
+            <p className="px-5 text-xs text-agua-900/55">Cadastro dos funcionários. Para corrigir o nome, toque em Editar cadastro.</p>
             <ul className="mt-2 divide-y divide-black/5">
               {funcionarios.map((x) => (
-                <li key={x.id} className={`flex items-center justify-between gap-3 px-5 py-3.5 ${x.ativo ? "" : "opacity-50"}`}>
+                <li key={x.id} className={`flex items-center justify-between gap-3 px-5 py-3.5 ${editarFunc?.id === x.id ? "bg-agua-50" : ""} ${x.ativo ? "" : "opacity-50"}`}>
                   <div className="min-w-0">
                     <p className="truncate font-medium">{x.nome}</p>
                     <p className="truncate text-xs text-agua-900/55">{[x.setor, x.funcao].filter(Boolean).join(" · ")}</p>
@@ -334,13 +347,13 @@ export default async function Folha({ searchParams }: { searchParams: Promise<Re
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="num text-sm">{x.salario_base ? brl(x.salario_base) : "—"}</span>
-                    {admin && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&funcionario=${x.id}`}>Editar</Link>}
+                    {admin && <Link className="rounded-full bg-white px-3.5 py-2 text-xs font-medium text-agua-600 ring-1 ring-black/5" href={`/folha?mes=${mes}&funcionario=${x.id}#cadastro`}>Editar cadastro</Link>}
                   </div>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="lg:col-span-2"><Aviso>Funcionário que saiu: em Editar, preencha a data de saída. Ele continua nas folhas dos meses em que trabalhou e não entra nas próximas. Nada do mês passado muda.</Aviso></div>
+          <div className="lg:col-span-2"><Aviso>Funcionário que saiu: em Editar cadastro, preencha a data de saída. Ele continua nas folhas dos meses em que trabalhou e não entra nas próximas. Nada do mês passado muda.</Aviso></div>
         </section>
       </div>
     </>
